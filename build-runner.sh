@@ -50,12 +50,14 @@ set timeout=3
 set default=0
 
 menuentry "1. ChromeOS Cyan Runner v3.6 (Intel Graphics - Recommended)" {
-    linux /vmlinuz rw rootwait vga=normal i915.modeset=1 cros_legacy console=tty0
+    set gfxpayload=text
+    linux /vmlinuz rw rootwait i915.modeset=1 cros_legacy console=tty0
     initrd /initramfs.img
 }
 
 menuentry "2. ChromeOS Cyan Runner v3.6 (Safe Graphics / No Black Screen)" {
-    linux /vmlinuz rw rootwait vga=normal nomodeset cros_legacy console=tty0
+    set gfxpayload=text
+    linux /vmlinuz rw rootwait nomodeset cros_legacy console=tty0
     initrd /initramfs.img
 }
 EOF
