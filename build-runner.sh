@@ -1,17 +1,20 @@
 #!/bin/bash
 set -e
 
-RUNNER_IMG="ChromeOS-Runner-SSE41-Legacy-v3.3.img"
+RUNNER_IMG="ChromeOS-Runner-SSE41-Legacy-v3.4.img"
+KVER=$(ls /lib/modules | head -n 1)
 
-# 1. Initramfs banayein (All required BusyBox commands + Wi-Fi/GPU Firmware)
+# 1. Initramfs banayein (Modules + depmod -a taake USB drivers 100% load hon!)
 rm -rf initrd_root initramfs.img
 mkdir -p initrd_root/{bin,sbin,etc,proc,sys,dev,lib/modules,lib/firmware,mnt,newroot}
 cp /bin/busybox initrd_root/bin/
-for cmd in sh mount umount losetup mkdir cp sleep switch_root echo touch cat cut grep modprobe seq ls blockdev sed mknod; do
+for cmd in sh mount umount losetup mkdir cp sleep switch_root echo touch cat cut grep modprobe depmod seq ls blockdev sed mknod; do
     ln -s busybox initrd_root/bin/$cmd
 done
 
-cp -a /lib/modules/* initrd_root/lib/modules/
+cp -a "/lib/modules/$KVER" initrd_root/lib/modules/
+depmod -b initrd_root "$KVER"
+
 for fw in i915 ath9k ath10k rtl_nic iwlwifi*; do
     cp -a /lib/firmware/$fw initrd_root/lib/firmware/ 2>/dev/null || true
 done
@@ -36,22 +39,20 @@ mkfs.ext4 -F -L "STATE" "${LOOP}p3"
 mkdir -p /mnt/boot
 mount "${LOOP}p1" /mnt/boot
 
-# 3. Kernel aur Initramfs copy karein
-cp /boot/vmlinuz-* /mnt/boot/vmlinuz
+cp "/boot/vmlinuz-$KVER" /mnt/boot/vmlinuz
 cp initramfs.img /mnt/boot/initramfs.img
 
-# 4. Legacy BIOS GRUB install karein
 grub-install --target=i386-pc --boot-directory=/mnt/boot "$LOOP"
 cat << 'EOF' > /mnt/boot/grub/grub.cfg
 set timeout=3
 set default=0
 
-menuentry "1. ChromeOS Cyan Runner v3.3 (Intel Graphics - Recommended)" {
+menuentry "1. ChromeOS Cyan Runner v3.4 (Intel Graphics - Recommended)" {
     linux /vmlinuz rw rootwait loglevel=3 i915.modeset=1 cros_legacy console=ttyS0 console=tty0
     initrd /initramfs.img
 }
 
-menuentry "2. ChromeOS Cyan Runner v3.3 (Safe Graphics / No Black Screen)" {
+menuentry "2. ChromeOS Cyan Runner v3.4 (Safe Graphics / No Black Screen)" {
     linux /vmlinuz rw rootwait loglevel=3 nomodeset cros_legacy console=ttyS0 console=tty0
     initrd /initramfs.img
 }
@@ -60,4 +61,4 @@ EOF
 sync
 umount /mnt/boot
 losetup -d "$LOOP"
-echo "100% Ultimate Runner v3.3 Ready: $RUNNER_IMG"
+echo "100% Ultimate Runner v3.4 Ready: $RUNNER_IMG"
