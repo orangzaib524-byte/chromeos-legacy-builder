@@ -29,6 +29,7 @@ jobs:
           sudo qemu-system-x86_64 \
             -m 2048 \
             -cpu Penryn \
+            -smp 2 \
             -device usb-ehci,id=ehci \
             -drive if=none,id=usbstick,file=ChromeOS-Runner-SSE41-Legacy-v3.6.img,format=raw \
             -device usb-storage,bus=ehci.0,drive=usbstick,bootindex=1 \
@@ -36,7 +37,7 @@ jobs:
             -display none \
             -monitor unix:/tmp/qemu-monitor,server,nowait &
           QEMU_PID=$!
-          sleep 30
+          sleep 45
           echo "screendump /tmp/screen.ppm" | sudo socat - UNIX-CONNECT:/tmp/qemu-monitor || true
           sleep 2
           sudo kill -9 $QEMU_PID 2>/dev/null || true
