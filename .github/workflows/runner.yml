@@ -1,4 +1,4 @@
-name: Build & Test Ultimate ChromeOS Runner v3.5
+name: Build & Test Ultimate ChromeOS Runner v3.6
 
 on:
   workflow_dispatch:
@@ -13,26 +13,26 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@v4
 
-      - name: Install Dependencies, Firmware, QEMU & Screenshot Tools
+      - name: Install Desktop Generic Kernel, Firmware, QEMU & Screenshot Tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y busybox-static cpio gzip grub-pc-bin grub2-common parted e2fsprogs linux-firmware qemu-system-x86 imagemagick socat
+          sudo apt-get install -y linux-image-generic busybox-static cpio gzip grub-pc-bin grub2-common parted e2fsprogs linux-firmware qemu-system-x86 imagemagick socat
 
-      - name: Build Ultimate Runner v3.5
+      - name: Build Ultimate Runner v3.6
         run: |
           chmod +x build-runner.sh
           sudo ./build-runner.sh
 
-      - name: Test USB Boot in Legacy BIOS & Capture Screenshot
+      - name: Test USB Boot in Legacy BIOS & Capture Visible Screenshot
         run: |
-          echo "Testing USB Boot on Penryn (SSE4.1) with USB EHCI Controller..."
+          echo "Testing USB Boot on Penryn (SSE4.1) with Desktop Generic Kernel & Cirrus VGA..."
           sudo qemu-system-x86_64 \
             -m 2048 \
             -cpu Penryn \
             -device usb-ehci,id=ehci \
-            -drive if=none,id=usbstick,file=ChromeOS-Runner-SSE41-Legacy-v3.5.img,format=raw \
+            -drive if=none,id=usbstick,file=ChromeOS-Runner-SSE41-Legacy-v3.6.img,format=raw \
             -device usb-storage,bus=ehci.0,drive=usbstick,bootindex=1 \
-            -vga std \
+            -vga cirrus \
             -display none \
             -monitor unix:/tmp/qemu-monitor,server,nowait &
           QEMU_PID=$!
@@ -42,26 +42,26 @@ jobs:
           sudo kill -9 $QEMU_PID 2>/dev/null || true
 
           if [ -f /tmp/screen.ppm ]; then
-            sudo convert /tmp/screen.ppm runner-v3.5-screenshot.png
-            echo "✅ Screenshot captured: runner-v3.5-screenshot.png"
+            sudo convert /tmp/screen.ppm runner-v3.6-screenshot.png
+            echo "✅ Screenshot captured: runner-v3.6-screenshot.png"
           fi
 
       - name: Upload Runner Screenshot Separately (Artifact)
         uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: Runner-v3.5-Boot-Screenshot
-          path: runner-v3.5-screenshot.png
+          name: Runner-v3.6-Visible-Screenshot
+          path: runner-v3.6-screenshot.png
 
       - name: Compress Runner Image
         run: |
-          tar -czvf ChromeOS-Runner-SSE41-Legacy-v3.5.tar.gz ChromeOS-Runner-SSE41-Legacy-v3.5.img
+          tar -czvf ChromeOS-Runner-SSE41-Legacy-v3.6.tar.gz ChromeOS-Runner-SSE41-Legacy-v3.6.img
 
-      - name: Publish Runner v3.5 Release
+      - name: Publish Runner v3.6 Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v3.5-runner
-          name: ChromeOS Legacy SSE4.1 Runner v3.5 (Visible Console + USB Fixed)
-          files: ChromeOS-Runner-SSE41-Legacy-v3.5.tar.gz
+          tag_name: v3.6-runner
+          name: ChromeOS Legacy SSE4.1 Runner v3.6 (Desktop Kernel + Visible Screen)
+          files: ChromeOS-Runner-SSE41-Legacy-v3.6.tar.gz
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
