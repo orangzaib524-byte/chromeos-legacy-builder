@@ -1,13 +1,13 @@
 #!/bin/bash
 set -e
 
-RUNNER_IMG="ChromeOS-Runner-SSE41-Legacy-v3.2.img"
+RUNNER_IMG="ChromeOS-Runner-SSE41-Legacy-v3.3.img"
 
-# 1. Initramfs banayein (modprobe, seq, ls aur Wi-Fi/GPU firmware ke saath)
+# 1. Initramfs banayein (All required BusyBox commands + Wi-Fi/GPU Firmware)
 rm -rf initrd_root initramfs.img
 mkdir -p initrd_root/{bin,sbin,etc,proc,sys,dev,lib/modules,lib/firmware,mnt,newroot}
 cp /bin/busybox initrd_root/bin/
-for cmd in sh mount umount losetup mkdir cp sleep switch_root echo touch cat cut grep modprobe seq ls; do
+for cmd in sh mount umount losetup mkdir cp sleep switch_root echo touch cat cut grep modprobe seq ls blockdev sed mknod; do
     ln -s busybox initrd_root/bin/$cmd
 done
 
@@ -46,12 +46,12 @@ cat << 'EOF' > /mnt/boot/grub/grub.cfg
 set timeout=3
 set default=0
 
-menuentry "1. ChromeOS Cyan Runner v3.2 (Intel Graphics - Recommended)" {
+menuentry "1. ChromeOS Cyan Runner v3.3 (Intel Graphics - Recommended)" {
     linux /vmlinuz rw rootwait loglevel=3 i915.modeset=1 cros_legacy console=ttyS0 console=tty0
     initrd /initramfs.img
 }
 
-menuentry "2. ChromeOS Cyan Runner v3.2 (Safe Graphics / No Black Screen)" {
+menuentry "2. ChromeOS Cyan Runner v3.3 (Safe Graphics / No Black Screen)" {
     linux /vmlinuz rw rootwait loglevel=3 nomodeset cros_legacy console=ttyS0 console=tty0
     initrd /initramfs.img
 }
@@ -60,4 +60,4 @@ EOF
 sync
 umount /mnt/boot
 losetup -d "$LOOP"
-echo "100% Ultimate Runner v3.2 Ready: $RUNNER_IMG"
+echo "100% Ultimate Runner v3.3 Ready: $RUNNER_IMG"
