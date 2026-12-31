@@ -1,4 +1,4 @@
-name: Build & Test Ultimate ChromeOS Runner v3.2
+name: Build & Test Ultimate ChromeOS Runner v3.3
 
 on:
   workflow_dispatch:
@@ -18,7 +18,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y busybox-static cpio gzip grub-pc-bin grub2-common parted e2fsprogs linux-firmware qemu-system-x86
 
-      - name: Build Ultimate Runner v3.2
+      - name: Build Ultimate Runner v3.3
         run: |
           chmod +x build-runner.sh
           sudo ./build-runner.sh
@@ -29,7 +29,7 @@ jobs:
           sudo timeout 35s qemu-system-x86_64 \
             -m 2048 \
             -cpu Penryn \
-            -drive file=ChromeOS-Runner-SSE41-Legacy-v3.2.img,format=raw \
+            -drive file=ChromeOS-Runner-SSE41-Legacy-v3.3.img,format=raw \
             -nographic \
             -serial mon:stdio > boot_test.log 2>&1 || true
 
@@ -46,13 +46,13 @@ jobs:
 
       - name: Compress Runner Image
         run: |
-          tar -czvf ChromeOS-Runner-SSE41-Legacy-v3.2.tar.gz ChromeOS-Runner-SSE41-Legacy-v3.2.img
+          tar -czvf ChromeOS-Runner-SSE41-Legacy-v3.3.tar.gz ChromeOS-Runner-SSE41-Legacy-v3.3.img
 
-      - name: Publish Runner v3.2 Release
+      - name: Publish Runner v3.3 Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v3.2-runner
-          name: ChromeOS Legacy SSE4.1 Runner v3.2 (Auto-USB EXT4 Fixed)
-          files: ChromeOS-Runner-SSE41-Legacy-v3.2.tar.gz
+          tag_name: v3.3-runner
+          name: ChromeOS Legacy SSE4.1 Runner v3.3 (Auto-USB EXT4 Fixed)
+          files: ChromeOS-Runner-SSE41-Legacy-v3.3.tar.gz
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
