@@ -3,16 +3,27 @@ set -e
 
 RUNNER_IMG="ChromeOS-Runner-SSE41-Legacy-v3.0.img"
 
-# 1. Pure SSE4.1 Compatible BusyBox download karein (No AVX crash!)
-wget -qO busybox-sse41 https://busybox.net
-chmod +x busybox-sse41
-
-# 2. Initramfs banayein
+# 1. Initramfs banayein (Ubuntu ke native SSE4.1-safe binaries + libraries ke saath)
 rm -rf initrd_root initramfs.img
-mkdir -p initrd_root/{bin,sbin,etc,proc,sys,dev,lib/modules,lib/firmware,mnt,newroot}
-cp busybox-sse41 initrd_root/bin/busybox
-for cmd in sh mount umount losetup mkdir cp sleep switch_root echo touch cat cut; do
-    ln -s busybox initrd_root/bin/$cmd
+mkdir -p initrd_root/{bin,sbin,etc,proc,sys,dev,lib,lib64,usr/bin,usr/sbin,lib/modules,lib/firmware,mnt,newroot}
+
+# Function jo binary aur uski zaroori shared libraries ko copy karega
+copy_bin() {
+    local bin_path=$(which "$1" 2>/dev/null || true)
+    if [ -n "$bin_path" ] && [ -f "$bin_path" ]; then
+        cp -L "$bin_path" "initrd_root/bin/$1"
+        ldd "$bin_path" 2>/dev/null | grep -o '/[^ ]*' | while read -r lib; do
+            mkdir -p "initrd_root$(dirname "$lib")"
+            cp -Ln "$lib" "initrd_root$lib" 2>/dev/null || true
+        done
+    fi
+}
+
+# Dash shell (sh) aur saare zaroori tools copy karein (Zero AVX crash!)
+copy_bin dash
+ln -sf dash initrd_root/bin/sh
+for cmd in mount umount losetup mkdir cp sleep switch_root echo touch cat cut grep; do
+    copy_bin "$cmd"
 done
 
 cp -a /lib/modules/* initrd_root/lib/modules/
@@ -24,7 +35,7 @@ chmod +x initrd_root/init
 
 (cd initrd_root && find . | cpio -H newc -o | gzip -9 > ../initramfs.img)
 
-# 3. 12GB Bootable Runner Disk Image banayein (BOOT=EXT4, DATA=NTFS, STATE=EXT4)
+# 2. 12GB Bootable Runner Disk Image banayein (BOOT=EXT4, DATA=NTFS, STATE=EXT4)
 dd if=/dev/zero of="$RUNNER_IMG" bs=1M count=12288 status=progress
 parted -s "$RUNNER_IMG" mklabel msdos
 parted -s "$RUNNER_IMG" mkpart primary ext4 1MiB 512MiB
@@ -40,11 +51,11 @@ mkfs.ext4 -F -L "STATE" "${LOOP}p3"
 mkdir -p /mnt/boot
 mount "${LOOP}p1" /mnt/boot
 
-# 4. Kernel aur Initramfs copy karein
+# 3. Kernel aur Initramfs copy karein
 cp /boot/vmlinuz-* /mnt/boot/vmlinuz
 cp initramfs.img /mnt/boot/initramfs.img
 
-# 5. Legacy BIOS GRUB install karein
+# 4. Legacy BIOS GRUB install karein
 grub-install --target=i386-pc --boot-directory=/mnt/boot "$LOOP"
 cat << 'EOF' > /mnt/boot/grub/grub.cfg
 set timeout=3
