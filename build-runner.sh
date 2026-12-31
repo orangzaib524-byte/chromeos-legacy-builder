@@ -1,29 +1,14 @@
 #!/bin/bash
 set -e
 
-RUNNER_IMG="ChromeOS-Runner-SSE41-Legacy-v3.0.img"
+RUNNER_IMG="ChromeOS-Runner-SSE41-Legacy-v3.1.img"
 
-# 1. Initramfs banayein (Ubuntu ke native SSE4.1-safe binaries + libraries ke saath)
+# 1. Initramfs banayein (Ubuntu 22.04 ka pure baseline x86_64 busybox-static — Zero AVX/AVX2!)
 rm -rf initrd_root initramfs.img
-mkdir -p initrd_root/{bin,sbin,etc,proc,sys,dev,lib,lib64,usr/bin,usr/sbin,lib/modules,lib/firmware,mnt,newroot}
-
-# Function jo binary aur uski zaroori shared libraries ko copy karega
-copy_bin() {
-    local bin_path=$(which "$1" 2>/dev/null || true)
-    if [ -n "$bin_path" ] && [ -f "$bin_path" ]; then
-        cp -L "$bin_path" "initrd_root/bin/$1"
-        ldd "$bin_path" 2>/dev/null | grep -o '/[^ ]*' | while read -r lib; do
-            mkdir -p "initrd_root$(dirname "$lib")"
-            cp -Ln "$lib" "initrd_root$lib" 2>/dev/null || true
-        done
-    fi
-}
-
-# Dash shell (sh) aur saare zaroori tools copy karein (Zero AVX crash!)
-copy_bin dash
-ln -sf dash initrd_root/bin/sh
-for cmd in mount umount losetup mkdir cp sleep switch_root echo touch cat cut grep; do
-    copy_bin "$cmd"
+mkdir -p initrd_root/{bin,sbin,etc,proc,sys,dev,lib/modules,lib/firmware,mnt,newroot}
+cp /bin/busybox initrd_root/bin/
+for cmd in sh mount umount losetup mkdir cp sleep switch_root echo touch cat cut grep; do
+    ln -s busybox initrd_root/bin/$cmd
 done
 
 cp -a /lib/modules/* initrd_root/lib/modules/
@@ -55,19 +40,19 @@ mount "${LOOP}p1" /mnt/boot
 cp /boot/vmlinuz-* /mnt/boot/vmlinuz
 cp initramfs.img /mnt/boot/initramfs.img
 
-# 4. Legacy BIOS GRUB install karein
+# 4. Legacy BIOS GRUB install karein (Serial Console first taake QEMU test log poora dikhaye)
 grub-install --target=i386-pc --boot-directory=/mnt/boot "$LOOP"
 cat << 'EOF' > /mnt/boot/grub/grub.cfg
 set timeout=3
 set default=0
 
-menuentry "1. ChromeOS Cyan Runner v3.0 (Intel Graphics - Recommended)" {
-    linux /vmlinuz rw rootwait loglevel=3 i915.modeset=1 cros_legacy console=tty0 console=ttyS0
+menuentry "1. ChromeOS Cyan Runner v3.1 (Intel Graphics - Recommended)" {
+    linux /vmlinuz rw rootwait loglevel=3 i915.modeset=1 cros_legacy console=ttyS0 console=tty0
     initrd /initramfs.img
 }
 
-menuentry "2. ChromeOS Cyan Runner v3.0 (Safe Graphics / No Black Screen)" {
-    linux /vmlinuz rw rootwait loglevel=3 nomodeset cros_legacy console=tty0 console=ttyS0
+menuentry "2. ChromeOS Cyan Runner v3.1 (Safe Graphics / No Black Screen)" {
+    linux /vmlinuz rw rootwait loglevel=3 nomodeset cros_legacy console=ttyS0 console=tty0
     initrd /initramfs.img
 }
 EOF
@@ -75,4 +60,4 @@ EOF
 sync
 umount /mnt/boot
 losetup -d "$LOOP"
-echo "100% Ultimate Runner v3.0 Ready: $RUNNER_IMG"
+echo "100% Ultimate Runner v3.1 Ready: $RUNNER_IMG"
