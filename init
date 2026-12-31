@@ -3,43 +3,55 @@ mount -t proc none /proc
 mount -t sysfs none /sys
 mount -t devtmpfs none /dev
 
-echo "Starting ChromeOS Legacy SSE4.1 Runner..."
+echo "Starting ChromeOS Legacy SSE4.1 Runner v2.0..."
 sleep 2
 
-# Data partition dhoond kar mount karein jahan chromeos.bin pari hai
-mkdir -p /mnt/data /mnt/chrome_root /mnt/overlay /mnt/upper /mnt/work /newroot
-for dev in /dev/sd*2 /dev/nvme*p2; do
-    if [ -b "$dev" ]; then
-        mount "$dev" /mnt/data && [ -f /mnt/data/chromeos.bin ] && break
+mkdir -p /mnt/data /mnt/state /mnt/chrome_root /mnt/overlay /newroot
+
+# Data (p2) aur STATE (p3) partitions dhoondein
+for disk in /dev/sd* /dev/nvme*n1; do
+    if [ -b "${disk}2" ] && [ -b "${disk}3" ]; then
+        mount "${disk}2" /mnt/data 2>/dev/null
+        if [ -f /mnt/data/chromeos.bin ]; then
+            mount "${disk}3" /mnt/state 2>/dev/null
+            break
+        fi
         umount /mnt/data 2>/dev/null
     fi
 done
 
-# Recovery .bin ke ROOT-A (Partition 3) ko loop-mount karein
+# ChromeOS Recovery ROOT-A (Partition 3 of .bin) mount karein
 LOOP_DEV=$(losetup -f)
 losetup -P "$LOOP_DEV" /mnt/data/chromeos.bin
 mount -o ro "${LOOP_DEV}p3" /mnt/chrome_root
 
-# OverlayFS banayein taake read-only ChromeOS par patches lag sakein
+# OverlayFS banayein
 mount -t tmpfs tmpfs /mnt/overlay
 mkdir -p /mnt/overlay/upper /mnt/overlay/work
 
-# Kernel modules aur Chromebook hardware bypass patches copy karein
+# Kernel modules aur firmware inject karein
+mkdir -p /mnt/overlay/upper/lib
 cp -a /lib/modules /mnt/overlay/upper/lib/
-mkdir -p /mnt/overlay/upper/etc/init
-cat << 'EOF' > /mnt/overlay/upper/etc/init/bypass-hw.conf
-start on starting boot-services
+
+# Chromebook hardware & TPM checks bypass karein
+mkdir -p /mnt/overlay/upper/etc/init /mnt/overlay/upper/mnt/stateful_partition
+cat << 'EOF' > /mnt/overlay/upper/etc/init/legacy-fixes.conf
+start on startup
+task
 script
-    mkdir -p /run/chromeos-config/v1
+    mkdir -p /run/chromeos-config/v1 /var/lib/whitelist
     echo "false" > /run/chromeos-config/v1/is-chromebook
+    touch /var/run/tpm_manager_ready
 end script
 EOF
 
-# OverlayFS se ChromeOS ROOT-A aur hamare patches ko merge karein
+# OverlayFS merge karein
 mount -t overlay overlay -o lowerdir=/mnt/chrome_root,upperdir=/mnt/overlay/upper,workdir=/mnt/overlay/work /newroot
 
-# Asli ChromeOS init par switch karein
+# STATE partition ko newroot mein move karein
+mount --move /mnt/state /newroot/mnt/stateful_partition
 mount --move /dev /newroot/dev
 mount --move /proc /newroot/proc
 mount --move /sys /newroot/sys
+
 exec switch_root /newroot /sbin/init
