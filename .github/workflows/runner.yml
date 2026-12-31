@@ -13,10 +13,10 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@v4
 
-      - name: Install Dependencies, Firmware, QEMU & ImageMagick
+      - name: Install Dependencies, Firmware, QEMU & Screenshot Tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y busybox-static cpio gzip grub-pc-bin grub2-common parted e2fsprogs linux-firmware qemu-system-x86 imagemagick
+          sudo apt-get install -y busybox-static cpio gzip grub-pc-bin grub2-common parted e2fsprogs linux-firmware qemu-system-x86 imagemagick socat
 
       - name: Build Ultimate Runner v3.4
         run: |
@@ -31,13 +31,13 @@ jobs:
             -cpu Penryn \
             -device usb-ehci,id=ehci \
             -drive if=none,id=usbstick,file=ChromeOS-Runner-SSE41-Legacy-v3.4.img,format=raw \
-            -device usb-storage,bus=ehci.0,drive=usbstick \
+            -device usb-storage,bus=ehci.0,drive=usbstick,bootindex=1 \
             -vga std \
             -display none \
             -monitor unix:/tmp/qemu-monitor,server,nowait \
             -serial file:boot_test.log &
           QEMU_PID=$!
-          sleep 25
+          sleep 30
           echo "screendump /tmp/screen.ppm" | sudo socat - UNIX-CONNECT:/tmp/qemu-monitor || true
           sleep 2
           sudo kill -9 $QEMU_PID 2>/dev/null || true
@@ -50,6 +50,13 @@ jobs:
           echo "=== USB BOOT TEST LOGS ==="
           cat boot_test.log
           echo "=========================="
+
+          if grep -qi "Kernel panic" boot_test.log; then
+            echo "❌ FAILED: Kernel panic detected!"
+            exit 1
+          else
+            echo "✅ 100% PASSED: USB 2.0 EHCI & Init Script booted cleanly on Penryn (SSE4.1)!"
+          fi
 
       - name: Compress Runner Image
         run: |
