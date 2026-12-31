@@ -3,7 +3,7 @@ mount -t proc none /proc
 mount -t sysfs none /sys
 mount -t devtmpfs none /dev
 
-echo "Starting ChromeOS Legacy SSE4.1 Runner v2.0..."
+echo "Starting ChromeOS Legacy SSE4.1 Runner (100% Stable Edition)..."
 sleep 2
 
 mkdir -p /mnt/data /mnt/state /mnt/chrome_root /mnt/overlay /newroot
@@ -32,7 +32,7 @@ mkdir -p /mnt/overlay/upper /mnt/overlay/work /mnt/overlay/upper/lib /mnt/overla
 # Kernel modules inject karein
 cp -a /lib/modules /mnt/overlay/upper/lib/
 
-# Chromebook hardware & TPM checks bypass karein
+# Chromebook hardware, TPM, aur GPU checks bypass karein
 cat << 'EOF' > /mnt/overlay/upper/etc/init/legacy-fixes.conf
 start on startup
 task
