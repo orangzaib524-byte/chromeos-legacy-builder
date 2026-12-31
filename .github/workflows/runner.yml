@@ -1,4 +1,4 @@
-name: Build Standalone ChromeOS Runner v2.1
+name: Build Ultimate ChromeOS Runner v3.0
 
 on:
   workflow_dispatch:
@@ -16,19 +16,19 @@ jobs:
       - name: Install Dependencies & Firmware
         run: |
           sudo apt-get update
-          sudo apt-get install -y busybox-static cpio gzip grub-pc-bin grub2-common parted e2fsprogs linux-firmware
+          sudo apt-get install -y busybox-static cpio gzip grub-pc-bin grub2-common parted e2fsprogs ntfs-3g linux-firmware
 
-      - name: Build Standalone Runner v2.1
+      - name: Build Ultimate Runner v3.0
         run: |
           chmod +x build-runner.sh
           sudo ./build-runner.sh
-          tar -czvf ChromeOS-Runner-SSE41-Legacy-v2.1.tar.gz ChromeOS-Runner-SSE41-Legacy-v2.1.img
+          tar -czvf ChromeOS-Runner-SSE41-Legacy-v3.0.tar.gz ChromeOS-Runner-SSE41-Legacy-v3.0.img
 
-      - name: Publish Runner Release
+      - name: Publish Runner v3.0 Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v2.1-runner
-          name: ChromeOS Legacy SSE4.1 Runner v2.1 (Cyan Ready)
-          files: ChromeOS-Runner-SSE41-Legacy-v2.1.tar.gz
+          tag_name: v3.0-runner
+          name: ChromeOS Legacy SSE4.1 Runner v3.0 (Ultimate Windows-Friendly)
+          files: ChromeOS-Runner-SSE41-Legacy-v3.0.tar.gz
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
