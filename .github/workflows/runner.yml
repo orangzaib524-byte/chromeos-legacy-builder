@@ -58,17 +58,22 @@ jobs:
             echo "✅ 100% PASSED: USB 2.0 EHCI & Init Script booted cleanly on Penryn (SSE4.1)!"
           fi
 
+      - name: Upload Runner Screenshot Separately (Artifact)
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Runner-v3.4-Boot-Screenshot
+          path: runner-v3.4-screenshot.png
+
       - name: Compress Runner Image
         run: |
           tar -czvf ChromeOS-Runner-SSE41-Legacy-v3.4.tar.gz ChromeOS-Runner-SSE41-Legacy-v3.4.img
 
-      - name: Publish Runner v3.4 Release + Screenshot
+      - name: Publish Runner v3.4 Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v3.4-runner
-          name: ChromeOS Legacy SSE4.1 Runner v3.4 (USB Fixed + Screenshot)
-          files: |
-            ChromeOS-Runner-SSE41-Legacy-v3.4.tar.gz
-            runner-v3.4-screenshot.png
+          name: ChromeOS Legacy SSE4.1 Runner v3.4 (USB Fixed)
+          files: ChromeOS-Runner-SSE41-Legacy-v3.4.tar.gz
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
