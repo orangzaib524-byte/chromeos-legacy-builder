@@ -3,50 +3,64 @@ mount -t proc none /proc
 mount -t sysfs none /sys
 mount -t devtmpfs none /dev
 
-echo "Starting ChromeOS Legacy SSE4.1 Runner (100% Stable Edition)..."
+echo "=================================================="
+echo "  ChromeOS Legacy SSE4.1 Runner v2.1 (Cyan Ready) "
+echo "=================================================="
 sleep 2
 
 mkdir -p /mnt/data /mnt/state /mnt/chrome_root /mnt/overlay /newroot
 
-# Data (p2) aur STATE (p3) partitions dhoondein
-for disk in /dev/sd* /dev/nvme*n1; do
-    if [ -b "${disk}2" ] && [ -b "${disk}3" ]; then
-        mount "${disk}2" /mnt/data 2>/dev/null
-        if [ -f /mnt/data/chromeos.bin ]; then
-            mount "${disk}3" /mnt/state 2>/dev/null
-            break
+# 1. USB/HDD par DATA (p2) aur STATE (p3) partitions dhoondein
+FOUND=0
+for i in 1 2 3 4 5; do
+    for disk in /dev/sd* /dev/nvme*n1; do
+        if [ -b "${disk}2" ] && [ -b "${disk}3" ]; then
+            mount "${disk}2" /mnt/data 2>/dev/null
+            if [ -f /mnt/data/chromeos.bin ]; then
+                mount "${disk}3" /mnt/state 2>/dev/null
+                FOUND=1
+                break 2
+            fi
+            umount /mnt/data 2>/dev/null
         fi
-        umount /mnt/data 2>/dev/null
-    fi
+    done
+    sleep 1
 done
 
-# ChromeOS Recovery ROOT-A (Partition 3 of .bin) mount karein
-LOOP_DEV=$(losetup -f)
-losetup -P "$LOOP_DEV" /mnt/data/chromeos.bin
+if [ "$FOUND" -eq 0 ]; then
+    echo "ERROR: chromeos.bin not found in RUNNER_DATA partition!"
+    exec /bin/sh
+fi
+
+# 2. Cyan r75 Recovery ke ROOT-A (Partition 3) ko loop-mount karein
+losetup -f -P /mnt/data/chromeos.bin
+LOOP_DEV=$(losetup -j /mnt/data/chromeos.bin | cut -d: -f1)
 mount -o ro "${LOOP_DEV}p3" /mnt/chrome_root
 
-# OverlayFS banayein
+# 3. OverlayFS banayein (RAM mein patches lagane ke liye)
 mount -t tmpfs tmpfs /mnt/overlay
 mkdir -p /mnt/overlay/upper /mnt/overlay/work /mnt/overlay/upper/lib /mnt/overlay/upper/etc/init /mnt/overlay/upper/mnt/stateful_partition
 
-# Kernel modules inject karein
+# Kernel modules aur firmware inject karein
 cp -a /lib/modules /mnt/overlay/upper/lib/
+[ -d /lib/firmware ] && cp -a /lib/firmware /mnt/overlay/upper/lib/
 
-# Chromebook hardware, TPM, aur GPU checks bypass karein
-cat << 'EOF' > /mnt/overlay/upper/etc/init/legacy-fixes.conf
+# 4. Chromebook Hardware, TPM aur Cyan Board Checks Bypass
+cat << 'EOF' > /mnt/overlay/upper/etc/init/legacy-cyan-fix.conf
 start on startup
 task
 script
-    mkdir -p /run/chromeos-config/v1 /var/lib/whitelist
+    mkdir -p /run/chromeos-config/v1 /var/lib/whitelist /mnt/stateful_partition/encrypted
     echo "false" > /run/chromeos-config/v1/is-chromebook
+    echo "cyan" > /run/chromeos-config/v1/name
     touch /var/run/tpm_manager_ready
 end script
 EOF
 
-# OverlayFS merge karein
+# 5. OverlayFS se ChromeOS ROOT-A aur patches merge karein
 mount -t overlay overlay -o lowerdir=/mnt/chrome_root,upperdir=/mnt/overlay/upper,workdir=/mnt/overlay/work /newroot
 
-# STATE partition ko newroot mein move karein
+# 6. STATE partition aur system mounts ko newroot mein shift karein
 mount --move /mnt/state /newroot/mnt/stateful_partition
 mount --move /dev /newroot/dev
 mount --move /proc /newroot/proc
