@@ -4,46 +4,47 @@ mount -t sysfs none /sys
 mount -t devtmpfs none /dev
 
 echo "=================================================="
-echo "  ChromeOS Legacy SSE4.1 Runner v3.3 (Direct-Mount)"
+echo "  ChromeOS Legacy SSE4.1 Runner v3.4 (USB-Fixed)  "
 echo "=================================================="
 
-# Zaroori kernel modules load karein
-for mod in usb-storage sd_mod ext4 loop overlay; do
+# Tamam USB controllers, storage aur filesystem modules load karein
+for mod in ehci-hcd ehci-pci uhci-hcd ohci-hcd xhci-hcd xhci-pci usbcore usb-common usb-storage uas scsi_mod sd_mod mbcache jbd2 crc16 crc32c_generic ext4 loop overlay; do
     modprobe "$mod" 2>/dev/null || true
 done
 
 mkdir -p /mnt/data /mnt/state /mnt/chrome_root /mnt/overlay /newroot
 
-# 15 seconds tak USB/HDD partitions dhoondein
+# 20 seconds tak USB/HDD partitions dhoondein
 FOUND=0
-for i in $(seq 1 15); do
-    for disk in /dev/sd* /dev/vd* /dev/nvme*n1; do
-        if [ -b "${disk}2" ]; then
-            mount "${disk}2" /mnt/data 2>/dev/null
+for i in $(seq 1 20); do
+    for part in /dev/sd*2 /dev/vd*2 /dev/nvme*p2; do
+        if [ -b "$part" ]; then
+            mount -t ext4 "$part" /mnt/data 2>/dev/null || mount "$part" /mnt/data 2>/dev/null
             if [ -f /mnt/data/chromeos.bin ]; then
-                mount "${disk}3" /mnt/state 2>/dev/null
+                STATE_PART=$(echo "$part" | sed 's/2$/3/')
+                mount -t ext4 "$STATE_PART" /mnt/state 2>/dev/null || true
                 FOUND=1
                 break 2
             fi
-            umount /mnt/data 2>/dev/null
+            umount /mnt/data 2>/dev/null || true
         fi
     done
+    echo "Scanning USB/Disk devices ($i/20)..."
     sleep 1
 done
 
 if [ "$FOUND" -eq 0 ]; then
     echo "ERROR: chromeos.bin not found!"
+    ls -la /dev/sd* 2>/dev/null || echo "No /dev/sd* devices detected!"
     exec /bin/sh
 fi
 
-# ChromeOS Recovery ke ROOT-A (Partition 3) ko loop + partx/blockdev se mount karein
+echo "Found chromeos.bin! Mounting ROOT-A..."
 LOOP_DEV=$(losetup -f)
 losetup "$LOOP_DEV" /mnt/data/chromeos.bin
-# Kernel ko partitions scan karne ka hukam dein
 blockdev --rereadpt "$LOOP_DEV" 2>/dev/null || true
 sleep 1
 
-# Agar p3 node khud na bane to mknod se banayein
 if [ ! -b "${LOOP_DEV}p3" ]; then
     LOOP_NUM=$(echo "$LOOP_DEV" | sed 's/[^0-9]*//g')
     mknod "${LOOP_DEV}p3" b 259 $((LOOP_NUM * 8 + 3)) 2>/dev/null || true
@@ -51,21 +52,17 @@ fi
 
 mount -o ro "${LOOP_DEV}p3" /mnt/chrome_root
 
-# Verify karein ke /mnt/chrome_root/sbin/init maujood hai
 if [ ! -x /mnt/chrome_root/sbin/init ]; then
-    echo "ERROR: ROOT-A /sbin/init not found! Dropping to shell..."
-    ls -la /mnt/chrome_root
+    echo "ERROR: ROOT-A /sbin/init not found!"
     exec /bin/sh
 fi
 
-# OverlayFS banayein
 mount -t tmpfs tmpfs /mnt/overlay
 mkdir -p /mnt/overlay/upper /mnt/overlay/work /mnt/overlay/upper/lib /mnt/overlay/upper/etc/init /mnt/overlay/upper/mnt/stateful_partition
 
 cp -a /lib/modules /mnt/overlay/upper/lib/
 [ -d /lib/firmware ] && cp -a /lib/firmware /mnt/overlay/upper/lib/
 
-# Chromebook hardware, TPM aur Cyan board checks bypass
 cat << 'EOF' > /mnt/overlay/upper/etc/init/legacy-cyan-fix.conf
 start on startup
 task
@@ -77,10 +74,8 @@ script
 end script
 EOF
 
-# OverlayFS merge karein
 mount -t overlay overlay -o lowerdir=/mnt/chrome_root,upperdir=/mnt/overlay/upper,workdir=/mnt/overlay/work /newroot
 
-# STATE partition aur system mounts ko newroot mein shift karein
 mount --move /mnt/state /newroot/mnt/stateful_partition
 mount --move /dev /newroot/dev
 mount --move /proc /newroot/proc
