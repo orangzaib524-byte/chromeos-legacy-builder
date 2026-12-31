@@ -25,8 +25,8 @@ jobs:
 
       - name: Test Runner Boot in Legacy BIOS (QEMU)
         run: |
-          echo "Starting automated Legacy BIOS boot test..."
-          timeout 35s qemu-system-x86_64 \
+          echo "Starting automated Legacy BIOS boot test on Penryn (SSE4.1)..."
+          sudo timeout 35s qemu-system-x86_64 \
             -m 2048 \
             -cpu Penryn \
             -drive file=ChromeOS-Runner-SSE41-Legacy-v3.0.img,format=raw \
@@ -37,10 +37,10 @@ jobs:
           cat boot_test.log
           echo "======================"
 
-          if grep -q "Linux version" boot_test.log || grep -q "GRUB" boot_test.log; then
-            echo "✅ TEST PASSED: Legacy BIOS GRUB & Kernel booted successfully on SSE4.1 (Penryn) CPU!"
+          if grep -q "ChromeOS Legacy SSE4.1 Runner" boot_test.log; then
+            echo "✅ 100% PASSED: GRUB, Kernel & Init Script booted on Penryn (SSE4.1) Legacy BIOS!"
           else
-            echo "⚠️ Note: Boot log captured above. Check output."
+            echo "⚠️ Check log above."
           fi
 
       - name: Compress Runner Image
