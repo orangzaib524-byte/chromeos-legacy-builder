@@ -3,6 +3,9 @@ name: Build ChromeOS Legacy Runner
 on:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -14,15 +17,6 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y busybox-static cpio gzip grub-pc-bin grub2-common parted wget
-
-      - name: Download & Extract Legacy Kernel 4.19 (SSE4.1 Friendly)
-        run: |
-          mkdir -p legacy_kernel
-          cd legacy_kernel
-          wget -q https://ubuntu.com
-          wget -q https://ubuntu.com
-          wget -q https://ubuntu.com
-          sudo dpkg -i *.deb || true
 
       - name: Build Runner Image
         run: |
