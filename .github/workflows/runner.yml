@@ -1,4 +1,4 @@
-name: Build ChromeOS r75 Legacy v2.0
+name: Build ChromeOS Legacy Runner v2.0
 
 on:
   workflow_dispatch:
@@ -7,34 +7,28 @@ permissions:
   contents: write
 
 jobs:
-  build-v2:
+  build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout Repo
+      - name: Checkout Code
         uses: actions/checkout@v4
 
-      - name: Install Dependencies & Kernel
+      - name: Install Dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y busybox-static cpio gzip grub-pc-bin grub2-common parted wget unzip tar e2fsprogs linux-image-generic
+          sudo apt-get install -y busybox-static cpio gzip grub-pc-bin grub2-common parted e2fsprogs
 
-      - name: Download ChromeOS r75 Cyan Recovery
-        run: |
-          wget -O recovery.zip "YAHAN_APNA_CYAN_LINK_PASTE_KAREIN"
-          unzip recovery.zip
-          mv *.bin chromeos.bin
-
-      - name: Build Complete v2.0 Bootable Image
+      - name: Build Runner v2.0 Image
         run: |
           chmod +x build-runner.sh
           sudo ./build-runner.sh
-          tar -czvf ChromeOS-r75-Cyan-SSE41-v2.tar.gz ChromeOS-r75-Cyan-SSE41-v2.img
+          tar -czvf ChromeOS-Runner-SSE41-Legacy-v2.tar.gz ChromeOS-Runner-SSE41-Legacy-v2.img
 
-      - name: Upload to Releases
+      - name: Release Runner v2.0
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v2.0-r75-cyan
-          name: ChromeOS r75 Cyan Legacy SSE4.1 (v2.0 Complete)
-          files: ChromeOS-r75-Cyan-SSE41-v2.tar.gz
+          tag_name: v2.0-runner
+          name: ChromeOS Legacy SSE4.1 Runner v2.0
+          files: ChromeOS-Runner-SSE41-Legacy-v2.tar.gz
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
