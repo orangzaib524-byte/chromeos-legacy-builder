@@ -4,20 +4,20 @@ mount -t sysfs none /sys
 mount -t devtmpfs none /dev
 
 echo "=================================================="
-echo "  ChromeOS Legacy SSE4.1 Runner v2.1 (Cyan Ready) "
+echo "  ChromeOS Legacy SSE4.1 Runner v3.0 (Ultimate)   "
 echo "=================================================="
 sleep 2
 
 mkdir -p /mnt/data /mnt/state /mnt/chrome_root /mnt/overlay /newroot
 
-# 1. USB/HDD par DATA (p2) aur STATE (p3) partitions dhoondein
+# 1. USB/HDD par RUNNER_DATA (NTFS/EXT4) aur STATE (EXT4) partitions dhoondein
 FOUND=0
 for i in 1 2 3 4 5; do
     for disk in /dev/sd* /dev/nvme*n1; do
         if [ -b "${disk}2" ] && [ -b "${disk}3" ]; then
-            mount "${disk}2" /mnt/data 2>/dev/null
+            mount -t ntfs3 "${disk}2" /mnt/data 2>/dev/null || mount "${disk}2" /mnt/data 2>/dev/null
             if [ -f /mnt/data/chromeos.bin ]; then
-                mount "${disk}3" /mnt/state 2>/dev/null
+                mount -t ext4 "${disk}3" /mnt/state 2>/dev/null
                 FOUND=1
                 break 2
             fi
@@ -28,7 +28,7 @@ for i in 1 2 3 4 5; do
 done
 
 if [ "$FOUND" -eq 0 ]; then
-    echo "ERROR: chromeos.bin not found in RUNNER_DATA partition!"
+    echo "ERROR: chromeos.bin not found! Put chromeos.bin inside RUNNER_DATA drive."
     exec /bin/sh
 fi
 
@@ -37,7 +37,7 @@ losetup -f -P /mnt/data/chromeos.bin
 LOOP_DEV=$(losetup -j /mnt/data/chromeos.bin | cut -d: -f1)
 mount -o ro "${LOOP_DEV}p3" /mnt/chrome_root
 
-# 3. OverlayFS banayein (RAM mein patches lagane ke liye)
+# 3. OverlayFS banayein
 mount -t tmpfs tmpfs /mnt/overlay
 mkdir -p /mnt/overlay/upper /mnt/overlay/work /mnt/overlay/upper/lib /mnt/overlay/upper/etc/init /mnt/overlay/upper/mnt/stateful_partition
 
@@ -57,7 +57,7 @@ script
 end script
 EOF
 
-# 5. OverlayFS se ChromeOS ROOT-A aur patches merge karein
+# 5. OverlayFS merge karein
 mount -t overlay overlay -o lowerdir=/mnt/chrome_root,upperdir=/mnt/overlay/upper,workdir=/mnt/overlay/work /newroot
 
 # 6. STATE partition aur system mounts ko newroot mein shift karein
