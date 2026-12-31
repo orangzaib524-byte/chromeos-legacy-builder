@@ -3,8 +3,11 @@ mount -t proc none /proc
 mount -t sysfs none /sys
 mount -t devtmpfs none /dev
 
+# Har message ko seedha laptop aur QEMU ki screen (/dev/tty0) par dikhayein
+exec </dev/tty0 >/dev/tty0 2>&1
+
 echo "=================================================="
-echo "  ChromeOS Legacy SSE4.1 Runner v3.4 (USB-Fixed)  "
+echo "  ChromeOS Legacy SSE4.1 Runner v3.5 (USB-Fixed)  "
 echo "=================================================="
 
 # Tamam USB controllers, storage aur filesystem modules load karein
