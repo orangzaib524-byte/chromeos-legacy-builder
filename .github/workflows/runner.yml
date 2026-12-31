@@ -21,14 +21,16 @@ jobs:
       - name: Download & Install Kernel 4.19.325
         run: |
           mkdir -p legacy_kernel && cd legacy_kernel
-          wget -q https://ubuntu.com
-          wget -q https://ubuntu.com
-          wget -q https://ubuntu.com
+          BASE_URL="https://ubuntu.com"
+          wget "$BASE_URL/linux-headers-4.19.325-0419325_4.19.325-0419325.202412050938_all.deb"
+          wget "$BASE_URL/linux-image-unsigned-4.19.325-0419325-generic_4.19.325-0419325.202412050938_amd64.deb"
+          wget "$BASE_URL/linux-modules-4.19.325-0419325-generic_4.19.325-0419325.202412050938_amd64.deb"
           sudo dpkg -i *.deb
 
       - name: Download ChromeOS r75 Cyan Recovery
         run: |
-          wget -O recovery.zip "https://google.com"
+          REC_URL="https://google.com"
+          wget -O recovery.zip "$REC_URL"
           unzip recovery.zip
           mv *.bin chromeos.bin
 
