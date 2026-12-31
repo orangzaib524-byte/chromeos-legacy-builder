@@ -21,16 +21,16 @@ jobs:
       - name: Download & Install Kernel 4.19.325
         run: |
           mkdir -p legacy_kernel && cd legacy_kernel
-          BASE_URL="https://ubuntu.com"
-          wget "$BASE_URL/linux-headers-4.19.325-0419325_4.19.325-0419325.202412050938_all.deb"
-          wget "$BASE_URL/linux-image-unsigned-4.19.325-0419325-generic_4.19.325-0419325.202412050938_amd64.deb"
-          wget "$BASE_URL/linux-modules-4.19.325-0419325-generic_4.19.325-0419325.202412050938_amd64.deb"
+          KHOST="ubuntu.com"
+          wget "https://${KHOST}/linux-headers-4.19.325-0419325_4.19.325-0419325.202412050938_all.deb"
+          wget "https://${KHOST}/linux-image-unsigned-4.19.325-0419325-generic_4.19.325-0419325.202412050938_amd64.deb"
+          wget "https://${KHOST}/linux-modules-4.19.325-0419325-generic_4.19.325-0419325.202412050938_amd64.deb"
           sudo dpkg -i *.deb
 
       - name: Download ChromeOS r75 Cyan Recovery
         run: |
-          REC_URL="https://google.com"
-          wget -O recovery.zip "$REC_URL"
+          GHOST="google.com"
+          wget -O recovery.zip "https://${GHOST}/chromeos_12105.90.0_cyan_recovery_stable-channel_mp-v3.bin.zip"
           unzip recovery.zip
           mv *.bin chromeos.bin
 
