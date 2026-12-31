@@ -27,14 +27,12 @@ mount -o ro "${LOOP_DEV}p3" /mnt/chrome_root
 
 # OverlayFS banayein
 mount -t tmpfs tmpfs /mnt/overlay
-mkdir -p /mnt/overlay/upper /mnt/overlay/work
+mkdir -p /mnt/overlay/upper /mnt/overlay/work /mnt/overlay/upper/lib /mnt/overlay/upper/etc/init /mnt/overlay/upper/mnt/stateful_partition
 
-# Kernel modules aur firmware inject karein
-mkdir -p /mnt/overlay/upper/lib
+# Kernel modules inject karein
 cp -a /lib/modules /mnt/overlay/upper/lib/
 
 # Chromebook hardware & TPM checks bypass karein
-mkdir -p /mnt/overlay/upper/etc/init /mnt/overlay/upper/mnt/stateful_partition
 cat << 'EOF' > /mnt/overlay/upper/etc/init/legacy-fixes.conf
 start on startup
 task
