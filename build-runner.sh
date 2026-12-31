@@ -3,10 +3,14 @@ set -e
 
 RUNNER_IMG="ChromeOS-Runner-SSE41-Legacy-v3.0.img"
 
-# 1. Initramfs banayein (Modules + Wi-Fi/GPU Firmware ke saath)
+# 1. Pure SSE4.1 Compatible BusyBox download karein (No AVX crash!)
+wget -qO busybox-sse41 https://busybox.net
+chmod +x busybox-sse41
+
+# 2. Initramfs banayein
 rm -rf initrd_root initramfs.img
 mkdir -p initrd_root/{bin,sbin,etc,proc,sys,dev,lib/modules,lib/firmware,mnt,newroot}
-cp /bin/busybox initrd_root/bin/
+cp busybox-sse41 initrd_root/bin/busybox
 for cmd in sh mount umount losetup mkdir cp sleep switch_root echo touch cat cut; do
     ln -s busybox initrd_root/bin/$cmd
 done
@@ -20,7 +24,7 @@ chmod +x initrd_root/init
 
 (cd initrd_root && find . | cpio -H newc -o | gzip -9 > ../initramfs.img)
 
-# 2. 12GB Bootable Runner Disk Image banayein (BOOT=EXT4, DATA=NTFS, STATE=EXT4)
+# 3. 12GB Bootable Runner Disk Image banayein (BOOT=EXT4, DATA=NTFS, STATE=EXT4)
 dd if=/dev/zero of="$RUNNER_IMG" bs=1M count=12288 status=progress
 parted -s "$RUNNER_IMG" mklabel msdos
 parted -s "$RUNNER_IMG" mkpart primary ext4 1MiB 512MiB
@@ -36,11 +40,11 @@ mkfs.ext4 -F -L "STATE" "${LOOP}p3"
 mkdir -p /mnt/boot
 mount "${LOOP}p1" /mnt/boot
 
-# 3. Kernel aur Initramfs copy karein
+# 4. Kernel aur Initramfs copy karein
 cp /boot/vmlinuz-* /mnt/boot/vmlinuz
 cp initramfs.img /mnt/boot/initramfs.img
 
-# 4. Legacy BIOS GRUB install karein (Normal + Safe Graphics + Serial Console)
+# 5. Legacy BIOS GRUB install karein
 grub-install --target=i386-pc --boot-directory=/mnt/boot "$LOOP"
 cat << 'EOF' > /mnt/boot/grub/grub.cfg
 set timeout=3
