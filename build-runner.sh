@@ -36,14 +36,19 @@ mount "${LOOP}p1" /mnt/boot
 cp /boot/vmlinuz-* /mnt/boot/vmlinuz
 cp initramfs.img /mnt/boot/initramfs.img
 
-# 4. Legacy GRUB install karein
+# 4. Legacy GRUB install karein (Normal + Safe Graphics Fallback)
 grub-install --target=i386-pc --boot-directory=/mnt/boot "$LOOP"
 cat << 'EOF' > /mnt/boot/grub/grub.cfg
-set timeout=3
+set timeout=5
 set default=0
 
-menuentry "ChromeOS Runner v2.0 (Legacy BIOS + SSE4.1)" {
+menuentry "1. ChromeOS Runner (Intel Graphics - Recommended)" {
     linux /vmlinuz rw rootwait loglevel=3 i915.modeset=1 cros_legacy
+    initrd /initramfs.img
+}
+
+menuentry "2. ChromeOS Runner (Safe Graphics / No Black Screen)" {
+    linux /vmlinuz rw rootwait loglevel=3 nomodeset cros_legacy
     initrd /initramfs.img
 }
 EOF
@@ -51,4 +56,4 @@ EOF
 sync
 umount /mnt/boot
 losetup -d "$LOOP"
-echo "Runner v2.0 Ready: $RUNNER_IMG"
+echo "100% Complete: $RUNNER_IMG"
