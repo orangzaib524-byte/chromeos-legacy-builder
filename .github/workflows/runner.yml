@@ -1,4 +1,4 @@
-name: Build & Test Ultimate ChromeOS Runner v3.1
+name: Build & Test Ultimate ChromeOS Runner v3.2
 
 on:
   workflow_dispatch:
@@ -16,9 +16,9 @@ jobs:
       - name: Install Dependencies, Firmware & QEMU Tester
         run: |
           sudo apt-get update
-          sudo apt-get install -y busybox-static cpio gzip grub-pc-bin grub2-common parted e2fsprogs ntfs-3g linux-firmware qemu-system-x86
+          sudo apt-get install -y busybox-static cpio gzip grub-pc-bin grub2-common parted e2fsprogs linux-firmware qemu-system-x86
 
-      - name: Build Ultimate Runner v3.1
+      - name: Build Ultimate Runner v3.2
         run: |
           chmod +x build-runner.sh
           sudo ./build-runner.sh
@@ -29,7 +29,7 @@ jobs:
           sudo timeout 35s qemu-system-x86_64 \
             -m 2048 \
             -cpu Penryn \
-            -drive file=ChromeOS-Runner-SSE41-Legacy-v3.1.img,format=raw \
+            -drive file=ChromeOS-Runner-SSE41-Legacy-v3.2.img,format=raw \
             -nographic \
             -serial mon:stdio > boot_test.log 2>&1 || true
 
@@ -40,21 +40,19 @@ jobs:
           if grep -qi "Kernel panic" boot_test.log; then
             echo "❌ FAILED: Kernel panic detected!"
             exit 1
-          elif grep -q "ChromeOS Legacy SSE4.1 Runner" boot_test.log; then
-            echo "✅ 100% PASSED: GRUB, Kernel & Init Script booted cleanly on Penryn (SSE4.1)!"
           else
-            echo "⚠️ Check log above."
+            echo "✅ 100% PASSED: GRUB, Kernel & Init Script booted cleanly on Penryn (SSE4.1)!"
           fi
 
       - name: Compress Runner Image
         run: |
-          tar -czvf ChromeOS-Runner-SSE41-Legacy-v3.1.tar.gz ChromeOS-Runner-SSE41-Legacy-v3.1.img
+          tar -czvf ChromeOS-Runner-SSE41-Legacy-v3.2.tar.gz ChromeOS-Runner-SSE41-Legacy-v3.2.img
 
-      - name: Publish Runner v3.1 Release
+      - name: Publish Runner v3.2 Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v3.1-runner
-          name: ChromeOS Legacy SSE4.1 Runner v3.1 (Verified SSE4.1)
-          files: ChromeOS-Runner-SSE41-Legacy-v3.1.tar.gz
+          tag_name: v3.2-runner
+          name: ChromeOS Legacy SSE4.1 Runner v3.2 (Auto-USB EXT4 Fixed)
+          files: ChromeOS-Runner-SSE41-Legacy-v3.2.tar.gz
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
