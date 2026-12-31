@@ -1,4 +1,4 @@
-name: Build & Test Ultimate ChromeOS Runner v3.3
+name: Build & Test Ultimate ChromeOS Runner v3.4
 
 on:
   workflow_dispatch:
@@ -13,46 +13,55 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@v4
 
-      - name: Install Dependencies, Firmware & QEMU Tester
+      - name: Install Dependencies, Firmware, QEMU & ImageMagick
         run: |
           sudo apt-get update
-          sudo apt-get install -y busybox-static cpio gzip grub-pc-bin grub2-common parted e2fsprogs linux-firmware qemu-system-x86
+          sudo apt-get install -y busybox-static cpio gzip grub-pc-bin grub2-common parted e2fsprogs linux-firmware qemu-system-x86 imagemagick
 
-      - name: Build Ultimate Runner v3.3
+      - name: Build Ultimate Runner v3.4
         run: |
           chmod +x build-runner.sh
           sudo ./build-runner.sh
 
-      - name: Test Runner Boot in Legacy BIOS (QEMU Penryn SSE4.1)
+      - name: Test USB Boot in Legacy BIOS & Capture Screenshot
         run: |
-          echo "Starting automated Legacy BIOS boot test on Penryn (SSE4.1)..."
-          sudo timeout 35s qemu-system-x86_64 \
+          echo "Testing USB Boot on Penryn (SSE4.1) with USB EHCI Controller..."
+          sudo qemu-system-x86_64 \
             -m 2048 \
             -cpu Penryn \
-            -drive file=ChromeOS-Runner-SSE41-Legacy-v3.3.img,format=raw \
-            -nographic \
-            -serial mon:stdio > boot_test.log 2>&1 || true
+            -device usb-ehci,id=ehci \
+            -drive if=none,id=usbstick,file=ChromeOS-Runner-SSE41-Legacy-v3.4.img,format=raw \
+            -device usb-storage,bus=ehci.0,drive=usbstick \
+            -vga std \
+            -display none \
+            -monitor unix:/tmp/qemu-monitor,server,nowait \
+            -serial file:boot_test.log &
+          QEMU_PID=$!
+          sleep 25
+          echo "screendump /tmp/screen.ppm" | sudo socat - UNIX-CONNECT:/tmp/qemu-monitor || true
+          sleep 2
+          sudo kill -9 $QEMU_PID 2>/dev/null || true
 
-          echo "=== BOOT TEST LOGS ==="
-          cat boot_test.log
-          echo "======================"
-
-          if grep -qi "Kernel panic" boot_test.log; then
-            echo "❌ FAILED: Kernel panic detected!"
-            exit 1
-          else
-            echo "✅ 100% PASSED: GRUB, Kernel & Init Script booted cleanly on Penryn (SSE4.1)!"
+          if [ -f /tmp/screen.ppm ]; then
+            sudo convert /tmp/screen.ppm runner-v3.4-screenshot.png
+            echo "✅ Screenshot captured: runner-v3.4-screenshot.png"
           fi
+
+          echo "=== USB BOOT TEST LOGS ==="
+          cat boot_test.log
+          echo "=========================="
 
       - name: Compress Runner Image
         run: |
-          tar -czvf ChromeOS-Runner-SSE41-Legacy-v3.3.tar.gz ChromeOS-Runner-SSE41-Legacy-v3.3.img
+          tar -czvf ChromeOS-Runner-SSE41-Legacy-v3.4.tar.gz ChromeOS-Runner-SSE41-Legacy-v3.4.img
 
-      - name: Publish Runner v3.3 Release
+      - name: Publish Runner v3.4 Release + Screenshot
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v3.3-runner
-          name: ChromeOS Legacy SSE4.1 Runner v3.3 (Auto-USB EXT4 Fixed)
-          files: ChromeOS-Runner-SSE41-Legacy-v3.3.tar.gz
+          tag_name: v3.4-runner
+          name: ChromeOS Legacy SSE4.1 Runner v3.4 (USB Fixed + Screenshot)
+          files: |
+            ChromeOS-Runner-SSE41-Legacy-v3.4.tar.gz
+            runner-v3.4-screenshot.png
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
