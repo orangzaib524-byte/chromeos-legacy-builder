@@ -1,0 +1,30 @@
+name: Build ChromeOS Legacy Runner
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-20.04
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Install Dependencies & Legacy Kernel
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y busybox-static cpio gzip grub-pc-bin grub2-common parted linux-image-4.15.0-213-generic
+
+      - name: Build Runner Image
+        run: |
+          chmod +x build-runner.sh
+          sudo ./build-runner.sh
+          tar -czvf ChromeOS-Runner-SSE41-Legacy.tar.gz ChromeOS-Runner-SSE41-Legacy.img
+
+      - name: Release Runner
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0-runner
+          files: ChromeOS-Runner-SSE41-Legacy.tar.gz
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
