@@ -13,24 +13,14 @@ jobs:
       - name: Checkout Repo
         uses: actions/checkout@v4
 
-      - name: Install Dependencies
+      - name: Install Dependencies & Kernel
         run: |
           sudo apt-get update
-          sudo apt-get install -y busybox-static cpio gzip grub-pc-bin grub2-common parted wget unzip tar e2fsprogs
-
-      - name: Download & Install Kernel 4.19.325
-        run: |
-          mkdir -p legacy_kernel && cd legacy_kernel
-          KHOST="ubuntu.com"
-          wget "https://${KHOST}/linux-headers-4.19.325-0419325_4.19.325-0419325.202412050938_all.deb"
-          wget "https://${KHOST}/linux-image-unsigned-4.19.325-0419325-generic_4.19.325-0419325.202412050938_amd64.deb"
-          wget "https://${KHOST}/linux-modules-4.19.325-0419325-generic_4.19.325-0419325.202412050938_amd64.deb"
-          sudo dpkg -i *.deb
+          sudo apt-get install -y busybox-static cpio gzip grub-pc-bin grub2-common parted wget unzip tar e2fsprogs linux-image-generic
 
       - name: Download ChromeOS r75 Cyan Recovery
         run: |
-          GHOST="google.com"
-          wget -O recovery.zip "https://${GHOST}/chromeos_12105.90.0_cyan_recovery_stable-channel_mp-v3.bin.zip"
+          wget -O recovery.zip "YAHAN_APNA_CYAN_LINK_PASTE_KAREIN"
           unzip recovery.zip
           mv *.bin chromeos.bin
 
