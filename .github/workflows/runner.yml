@@ -1,11 +1,11 @@
-name: Build ChromeOS Legacy Runner v2.0
+name: Build Standalone ChromeOS Runner v2.1
 
 on:
   workflow_dispatch:
 
 permissions:
   contents: write
- 
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -13,22 +13,22 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@v4
 
-      - name: Install Dependencies
+      - name: Install Dependencies & Firmware
         run: |
           sudo apt-get update
-          sudo apt-get install -y busybox-static cpio gzip grub-pc-bin grub2-common parted e2fsprogs
+          sudo apt-get install -y busybox-static cpio gzip grub-pc-bin grub2-common parted e2fsprogs linux-firmware
 
-      - name: Build Runner v2.0 Image
+      - name: Build Standalone Runner v2.1
         run: |
           chmod +x build-runner.sh
           sudo ./build-runner.sh
-          tar -czvf ChromeOS-Runner-SSE41-Legacy-v2.tar.gz ChromeOS-Runner-SSE41-Legacy-v2.img
+          tar -czvf ChromeOS-Runner-SSE41-Legacy-v2.1.tar.gz ChromeOS-Runner-SSE41-Legacy-v2.1.img
 
-      - name: Release Runner v2.0
+      - name: Publish Runner Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v2.0-runner
-          name: ChromeOS Legacy SSE4.1 Runner v2.0
-          files: ChromeOS-Runner-SSE41-Legacy-v2.tar.gz
+          tag_name: v2.1-runner
+          name: ChromeOS Legacy SSE4.1 Runner v2.1 (Cyan Ready)
+          files: ChromeOS-Runner-SSE41-Legacy-v2.1.tar.gz
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
