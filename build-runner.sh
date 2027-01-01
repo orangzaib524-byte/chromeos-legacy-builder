@@ -6,12 +6,13 @@ KVER=$(ls /lib/modules | grep generic | head -n 1)
 
 echo "Using Official mkinitramfs with Desktop Generic Kernel: $KVER"
 
-# 1. Official Ubuntu initramfs banayein (100% Guaranteed working /bin/sh & libraries!)
-rm -rf /tmp/initrd_work initramfs.img
-mkdir -p /tmp/initrd_work
+# 1. Official Ubuntu initramfs banayein (Force GZIP format taake zcat 100% unpack kare!)
+rm -rf /tmp/initrd_work /tmp/base_initrd.img initramfs.img
+mkdir -p /tmp/initrd_work /tmp/initramfs_conf
+echo "COMPRESS=gzip" > /tmp/initramfs_conf/initramfs.conf
+cp /etc/initramfs-tools/modules /tmp/initramfs_conf/ 2>/dev/null || true
 
-# Standard initramfs generate karein
-mkinitramfs -o /tmp/base_initrd.img "$KVER"
+mkinitramfs -d /tmp/initramfs_conf -o /tmp/base_initrd.img "$KVER"
 
 # Base initramfs ko unpack kar ke apna custom /init aur kernel modules dalein
 cd /tmp/initrd_work
@@ -37,7 +38,7 @@ done
 find . | cpio -H newc -o | gzip -9 > "$GITHUB_WORKSPACE/initramfs.img"
 cd "$GITHUB_WORKSPACE"
 
-# 2. 12GB Bootable Runner Disk Image banayein
+# 2. 12GB Bootable Runner Disk Image banayein (BOOT=EXT4, DATA=EXT4, STATE=EXT4)
 dd if=/dev/zero of="$RUNNER_IMG" bs=1M count=12288 status=progress
 parted -s "$RUNNER_IMG" mklabel msdos
 parted -s "$RUNNER_IMG" mkpart primary ext4 1MiB 512MiB
