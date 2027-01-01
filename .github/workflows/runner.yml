@@ -1,4 +1,4 @@
-name: Build ChromeOS Runner v5.3 (SELinux Enabled)
+name: Build ChromeOS Runner v5.4 (SELinux Enabled)
 
 on:
   workflow_dispatch:
@@ -18,7 +18,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y linux-image-generic initramfs-tools cpio gzip grub-pc-bin grub2-common parted e2fsprogs linux-firmware
 
-      - name: Build Runner v5.3
+      - name: Build Runner v5.4
         run: |
           chmod +x build-runner.sh
           sed -i 's/\r$//' build-runner.sh
@@ -26,13 +26,13 @@ jobs:
 
       - name: Compress Runner Image
         run: |
-          tar -czvf ChromeOS-Runner-SSE41-Legacy-v5.3.tar.gz ChromeOS-Runner-SSE41-Legacy-v5.3.img
+          tar -czvf ChromeOS-Runner-SSE41-Legacy-v5.4.tar.gz ChromeOS-Runner-SSE41-Legacy-v5.4.img
 
-      - name: Publish Runner v5.3 Release
+      - name: Publish Runner v5.4 Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v5.3-runner
-          name: ChromeOS Legacy SSE4.1 Runner v5.3 (SELinux Permissive Fixed)
-          files: ChromeOS-Runner-SSE41-Legacy-v5.3.tar.gz
+          tag_name: v5.4-runner
+          name: ChromeOS Legacy SSE4.1 Runner v5.4 (SELinux Permissive Fixed)
+          files: ChromeOS-Runner-SSE41-Legacy-v5.4.tar.gz
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
