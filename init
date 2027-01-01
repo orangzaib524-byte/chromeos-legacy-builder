@@ -1,11 +1,12 @@
 #!/bin/sh
 export PATH=/bin:/sbin:/usr/bin:/usr/sbin
 
+mkdir -p /proc /sys /dev
 mount -t proc none /proc
 mount -t sysfs none /sys
 mount -t devtmpfs none /dev
 
-# Graphics console drivers load karein
+# Graphics framebuffer aur console drivers load karein
 for gmod in fbcon bitblit font softcursor bochs drm drm_kms_helper i915; do
     modprobe "$gmod" 2>/dev/null || true
 done
@@ -13,7 +14,7 @@ done
 exec </dev/tty0 >/dev/tty0 2>&1
 
 echo "=================================================="
-echo "  ChromeOS Legacy SSE4.1 Runner v4.2 (Light-Init) "
+echo "  ChromeOS Legacy SSE4.1 Runner v4.3 (Offset-Fix) "
 echo "=================================================="
 
 # Zaroori USB, SATA aur EXT4 drivers load karein
@@ -50,24 +51,26 @@ if [ "$FOUND" -eq 0 ]; then
     exec /bin/sh
 fi
 
-echo "Found chromeos.bin! Mounting ROOT-A..."
-LOOP_DEV=$(losetup -f)
-losetup "$LOOP_DEV" /mnt/data/chromeos.bin
-blockdev --rereadpt "$LOOP_DEV" 2>/dev/null || true
-sleep 1
-
-if [ ! -b "${LOOP_DEV}p3" ]; then
-    LOOP_NUM=$(echo "$LOOP_DEV" | sed 's/[^0-9]*//g')
-    mknod "${LOOP_DEV}p3" b 259 $((LOOP_NUM * 8 + 3)) 2>/dev/null || true
+echo "Found chromeos.bin! Calculating ROOT-A offset..."
+# ROOT-A offset file se parhein (jo build time par save ki gayi hai)
+if [ -f /mnt/data/roota_offset.txt ]; then
+    ROOTA_OFFSET=$(cat /mnt/data/roota_offset.txt)
+else
+    # Fallback: fdisk se partition 3 ka start sector * 512 calculate karein
+    START_SEC=$(fdisk -l /mnt/data/chromeos.bin | awk '/chromeos.bin3/ {print $2}')
+    ROOTA_OFFSET=$((START_SEC * 512))
 fi
 
-mount -o ro "${LOOP_DEV}p3" /mnt/chrome_root
+echo "Mounting ROOT-A at byte offset: $ROOTA_OFFSET ..."
+mount -o ro,loop,offset="$ROOTA_OFFSET" /mnt/data/chromeos.bin /mnt/chrome_root
 
 if [ ! -x /mnt/chrome_root/sbin/init ]; then
     echo "ERROR: ROOT-A /sbin/init not found!"
+    ls -la /mnt/chrome_root
     exec /bin/sh
 fi
 
+echo "ROOT-A mounted successfully! Building OverlayFS..."
 mount -t tmpfs tmpfs /mnt/overlay
 mkdir -p /mnt/overlay/upper /mnt/overlay/work /mnt/overlay/upper/lib /mnt/overlay/upper/etc/init /mnt/overlay/upper/mnt/stateful_partition
 
