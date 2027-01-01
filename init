@@ -14,7 +14,7 @@ done
 exec </dev/tty0 >/dev/tty0 2>&1
 
 echo "=================================================="
-echo "  ChromeOS Legacy SSE4.1 Runner v4.5 (Desktop UI) "
+echo "  ChromeOS Legacy SSE4.1 Runner v4.6 (UI-Unlocker)"
 echo "=================================================="
 
 # Zaroori USB, SATA aur EXT2/EXT4 drivers load karein
@@ -47,7 +47,6 @@ done
 
 if [ "$FOUND" -eq 0 ]; then
     echo "ERROR: chromeos.bin not found!"
-    ls -la /dev/sd* 2>/dev/null || true
     exec /bin/sh
 fi
 
@@ -59,42 +58,76 @@ else
     ROOTA_OFFSET=$((START_SEC * 512))
 fi
 
-echo "Attaching loop device at offset: $ROOTA_OFFSET ..."
 LOOP_DEV=$(losetup -f)
 losetup -o "$ROOTA_OFFSET" "$LOOP_DEV" /mnt/data/chromeos.bin
 mount -o ro -t ext2 "$LOOP_DEV" /mnt/chrome_root
 
 if [ ! -x /mnt/chrome_root/sbin/init ]; then
     echo "ERROR: ROOT-A /sbin/init not found!"
-    ls -la /mnt/chrome_root
     exec /bin/sh
 fi
 
-echo "ROOT-A mounted successfully! Building OverlayFS..."
+echo "ROOT-A mounted! Injecting ChromeOS Desktop & Hardware Bypasses..."
 mount -t tmpfs tmpfs /mnt/overlay
-mkdir -p /mnt/overlay/upper /mnt/overlay/work /mnt/overlay/upper/lib /mnt/overlay/upper/etc/init /mnt/overlay/upper/mnt/stateful_partition /mnt/overlay/upper/sys/fs/selinux
+mkdir -p /mnt/overlay/upper /mnt/overlay/work /mnt/overlay/upper/lib /mnt/overlay/upper/etc/init /mnt/overlay/upper/usr/local/bin /mnt/overlay/upper/mnt/stateful_partition /mnt/overlay/upper/sys/fs/selinux
 
-# Full kernel modules aur firmware BOOT partition se copy karein
+# Full kernel modules aur firmware copy karein
 if [ -d /mnt/boot/full_modules ]; then
     cp -a /mnt/boot/full_modules/* /mnt/overlay/upper/lib/
 else
     cp -a /lib/modules /mnt/overlay/upper/lib/
 fi
 
-# STATE partition ko ChromeOS ke liye pre-initialize karein (Fast Boot)
+# STATE partition ko pre-initialize karein
 mkdir -p /mnt/state/encrypted /mnt/state/unencrypted /mnt/state/home/chronos
+chown -R 1000:1000 /mnt/state/home/chronos 2>/dev/null || true
 touch /mnt/state/.developer_mode
 
-# Chromebook Hardware, TPM, Display aur Cyan Board Fixes
+# Dummy crossystem aur mosys banayein taake ChromeOS startup Chromebook BIOS samjhe!
+cat << 'EOF' > /mnt/overlay/upper/usr/local/bin/crossystem
+#!/bin/sh
+case "$1" in
+    devsw_boot) echo "1" ;;
+    debug_build) echo "1" ;;
+    cros_debug) echo "1" ;;
+    mainfw_type) echo "nonchrome" ;;
+    *) echo "0" ;;
+esac
+exit 0
+EOF
+chmod 755 /mnt/overlay/upper/usr/local/bin/crossystem
+
+cat << 'EOF' > /mnt/overlay/upper/usr/local/bin/mosys
+#!/bin/sh
+echo "cyan"
+exit 0
+EOF
+chmod 755 /mnt/overlay/upper/usr/local/bin/mosys
+
+# Upstart job jo boot logs ko tty0 par dikhaye aur ChromeOS UI force-start kare
 cat << 'EOF' > /mnt/overlay/upper/etc/init/legacy-cyan-fix.conf
 start on startup
 task
 script
-    mkdir -p /run/chromeos-config/v1 /var/lib/whitelist /run/dbus /run/lock
+    exec >/dev/tty0 2>&1
+    echo "[Legacy-Fix] Initializing ChromeOS runtime directories..."
+    mkdir -p /run/chromeos-config/v1 /var/lib/whitelist /run/dbus /run/lock /var/run/chronos
     echo "false" > /run/chromeos-config/v1/is-chromebook
     echo "cyan" > /run/chromeos-config/v1/name
     touch /var/run/tpm_manager_ready
     chmod 1777 /tmp /var/tmp
+    cp -f /usr/local/bin/crossystem /usr/bin/crossystem 2>/dev/null || true
+    cp -f /usr/local/bin/mosys /usr/bin/mosys 2>/dev/null || true
+end script
+EOF
+
+# Agar normal startup rukay to 15s baad seedha ChromeOS UI (ui) start karein
+cat << 'EOF' > /mnt/overlay/upper/etc/init/force-chrome-ui.conf
+start on started boot-services or started system-services
+script
+    exec >/dev/tty0 2>&1
+    echo "[Legacy-Fix] Starting ChromeOS Desktop UI..."
+    initctl start ui || true
 end script
 EOF
 
@@ -106,4 +139,4 @@ mount --move /proc /newroot/proc
 mount --move /sys /newroot/sys
 
 echo "Switching root to ChromeOS /sbin/init..."
-exec switch_root /newroot /sbin/init
+exec switch_root /newroot /sbin/init --verbose
