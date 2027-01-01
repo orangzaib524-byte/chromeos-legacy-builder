@@ -14,11 +14,11 @@ done
 exec </dev/tty0 >/dev/tty0 2>&1
 
 echo "=================================================="
-echo "  ChromeOS Legacy SSE4.1 Runner v4.3 (Offset-Fix) "
+echo "  ChromeOS Legacy SSE4.1 Runner v4.4 (Loop-Offset)"
 echo "=================================================="
 
-# Zaroori USB, SATA aur EXT4 drivers load karein
-for mod in ehci-hcd ehci-pci uhci-hcd ohci-hcd xhci-hcd xhci-pci usbcore usb-common usb-storage uas scsi_mod sd_mod mbcache jbd2 crc16 crc32c_generic ext4 loop overlay; do
+# Zaroori USB, SATA aur EXT2/EXT4 drivers load karein
+for mod in ehci-hcd ehci-pci uhci-hcd ohci-hcd xhci-hcd xhci-pci usbcore usb-common usb-storage uas scsi_mod sd_mod mbcache jbd2 crc16 crc32c_generic ext2 ext4 loop overlay; do
     modprobe "$mod" 2>/dev/null || true
 done
 
@@ -51,18 +51,18 @@ if [ "$FOUND" -eq 0 ]; then
     exec /bin/sh
 fi
 
-echo "Found chromeos.bin! Calculating ROOT-A offset..."
-# ROOT-A offset file se parhein (jo build time par save ki gayi hai)
+echo "Found chromeos.bin! Reading ROOT-A offset..."
 if [ -f /mnt/data/roota_offset.txt ]; then
     ROOTA_OFFSET=$(cat /mnt/data/roota_offset.txt)
 else
-    # Fallback: fdisk se partition 3 ka start sector * 512 calculate karein
     START_SEC=$(fdisk -l /mnt/data/chromeos.bin | awk '/chromeos.bin3/ {print $2}')
     ROOTA_OFFSET=$((START_SEC * 512))
 fi
 
-echo "Mounting ROOT-A at byte offset: $ROOTA_OFFSET ..."
-mount -o ro,loop,offset="$ROOTA_OFFSET" /mnt/data/chromeos.bin /mnt/chrome_root
+echo "Attaching loop device at offset: $ROOTA_OFFSET ..."
+LOOP_DEV=$(losetup -f)
+losetup -o "$ROOTA_OFFSET" "$LOOP_DEV" /mnt/data/chromeos.bin
+mount -o ro -t ext2 "$LOOP_DEV" /mnt/chrome_root
 
 if [ ! -x /mnt/chrome_root/sbin/init ]; then
     echo "ERROR: ROOT-A /sbin/init not found!"
