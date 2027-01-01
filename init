@@ -1,4 +1,6 @@
 #!/bin/sh
+export PATH=/bin:/sbin:/usr/bin:/usr/sbin
+
 mount -t proc none /proc
 mount -t sysfs none /sys
 mount -t devtmpfs none /dev
@@ -11,7 +13,7 @@ done
 exec </dev/tty0 >/dev/tty0 2>&1
 
 echo "=================================================="
-echo "  ChromeOS Legacy SSE4.1 Runner v3.8 (CRLF-Fixed) "
+echo "  ChromeOS Legacy SSE4.1 Runner v4.0 (mkinitramfs)"
 echo "=================================================="
 
 # Tamam USB controllers, storage aur filesystem modules load karein
