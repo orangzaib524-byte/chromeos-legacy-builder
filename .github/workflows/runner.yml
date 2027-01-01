@@ -1,4 +1,4 @@
-name: Build Custom ChromeOS Runner v4.6
+name: Build Powerful ChromeOS Runner v5.0
 
 on:
   workflow_dispatch:
@@ -7,7 +7,7 @@ permissions:
   contents: write
 
 jobs:
-  build-v4-3:
+  build-v5:
     runs-on: ubuntu-22.04
     steps:
       - name: Checkout Code
@@ -18,7 +18,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y linux-image-generic initramfs-tools cpio gzip grub-pc-bin grub2-common parted e2fsprogs linux-firmware
 
-      - name: Build Custom Runner v4.6
+      - name: Build Powerful Runner v5.0
         run: |
           chmod +x build-runner.sh
           sed -i 's/\r$//' build-runner.sh
@@ -26,13 +26,13 @@ jobs:
 
       - name: Compress Runner Image
         run: |
-          tar -czvf ChromeOS-Runner-SSE41-Legacy-v4.6.tar.gz ChromeOS-Runner-SSE41-Legacy-v4.6.img
+          tar -czvf ChromeOS-Runner-SSE41-Legacy-v5.0.tar.gz ChromeOS-Runner-SSE41-Legacy-v5.0.img
 
-      - name: Publish Runner v4.6 Release
+      - name: Publish Runner v5.0 Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v4.6-runner
-          name: ChromeOS Legacy SSE4.1 Runner v4.6 (Direct Offset Mount Fixed)
-          files: ChromeOS-Runner-SSE41-Legacy-v4.6.tar.gz
+          tag_name: v5.0-runner
+          name: ChromeOS Legacy SSE4.1 Runner v5.0 (Powerful Desktop Edition)
+          files: ChromeOS-Runner-SSE41-Legacy-v5.0.tar.gz
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
