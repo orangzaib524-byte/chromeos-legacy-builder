@@ -13,7 +13,7 @@ done
 exec </dev/tty0 >/dev/tty0 2>&1
 
 echo "=================================================="
-echo "  ChromeOS Legacy SSE4.1 Runner v5.4 (No-Reboot)  "
+echo "  ChromeOS Legacy SSE4.1 Runner v5.5 (Frecon-Fix) "
 echo "=================================================="
 
 for mod in ehci-hcd ehci-pci uhci-hcd ohci-hcd xhci-hcd xhci-pci usbcore usb-common usb-storage uas scsi_mod sd_mod mbcache jbd2 crc16 crc32c_generic ext2 ext4 loop overlay; do
@@ -64,7 +64,7 @@ if [ ! -x /mnt/chrome_root/sbin/init ]; then
     exec /bin/sh
 fi
 
-echo "ROOT-A mounted! Applying Anti-Reboot & GMA X3100 Graphics Fixes..."
+echo "ROOT-A mounted! Applying Frecon-Unlock & Desktop Fixes..."
 mount -t tmpfs tmpfs /mnt/overlay
 mkdir -p /mnt/overlay/upper /mnt/overlay/work /mnt/overlay/upper/lib /mnt/overlay/upper/etc/init /mnt/overlay/upper/usr/local/bin /mnt/overlay/upper/sbin /mnt/overlay/upper/mnt/stateful_partition
 
@@ -74,12 +74,11 @@ else
     cp -a /lib/modules /mnt/overlay/upper/lib/
 fi
 
-# 1. STATE Partition Pre-Setup (.developer_mode + .labmachine prevents startup reboot!)
 mkdir -p /mnt/state/encrypted /mnt/state/unencrypted/preserve /mnt/state/home/chronos /mnt/state/dev_image
 chown -R 1000:1000 /mnt/state/home/chronos 2>/dev/null || true
 touch /mnt/state/.developer_mode /mnt/state/.labmachine
 
-# 2. Intel GMA X3100 Graphics Fix (Software SwiftShader UI so Chrome never crashes on old GPU)
+# Software OpenGL & No-Sandbox flags for Intel GMA X3100 & QEMU
 cat << 'EOF' > /mnt/overlay/upper/etc/chrome_dev.conf
 --use-gl=swiftshader
 --disable-gpu-compositing
@@ -88,15 +87,14 @@ cat << 'EOF' > /mnt/overlay/upper/etc/chrome_dev.conf
 --ignore-gpu-blacklist
 EOF
 
-# 3. Block Automatic Reboots triggered by TPM / Disk-Repair scripts
+# Block automatic reboots
 cat << 'EOF' > /mnt/overlay/upper/sbin/reboot
 #!/bin/sh
-echo "[No-Reboot] Blocked automatic ChromeOS reboot request: $*" >/dev/tty0 2>&1 || true
 exit 0
 EOF
 chmod 755 /mnt/overlay/upper/sbin/reboot
 
-# 4. Dummy crossystem & mosys
+# Dummy crossystem & mosys
 cat << 'EOF' > /mnt/overlay/upper/usr/local/bin/crossystem
 #!/bin/sh
 case "$1" in
@@ -115,7 +113,7 @@ exit 0
 EOF
 chmod 755 /mnt/overlay/upper/usr/local/bin/mosys
 
-# 5. Upstart Desktop Starter
+# Upstart job jo frecon ka DRM lock hataye taake ChromeOS Desktop screen par aa sake!
 cat << 'EOF' > /mnt/overlay/upper/etc/init/legacy-power-desktop.conf
 start on startup
 script
@@ -131,6 +129,21 @@ script
     mount -t cgroup -o cpu cgroup /sys/fs/cgroup/cpu 2>/dev/null || true
     mount -t cgroup -o freezer cgroup /sys/fs/cgroup/freezer 2>/dev/null || true
     mount -t cgroup -o devices cgroup /sys/fs/cgroup/devices 2>/dev/null || true
+
+    # 25 seconds baad frecon splash lock release karein taake Chrome UI screen dikhaye
+    sleep 25
+    killall -9 frecon 2>/dev/null || true
+    sleep 2
+    initctl restart ui 2>/dev/null || initctl start ui 2>/dev/null || true
+
+    # Agar phir bhi UI na aaye to chrome log screen par print karein
+    sleep 20
+    if ! pgrep -x chrome >/dev/null 2>&1; then
+        exec >/dev/tty0 2>&1
+        echo "=== CHROME UI DIAGNOSTIC ==="
+        cat /var/log/ui/ui.LATEST 2>/dev/null | tail -n 20 || true
+        cat /var/log/chrome/chrome 2>/dev/null | tail -n 20 || true
+    fi
 end script
 EOF
 
