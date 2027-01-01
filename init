@@ -14,10 +14,10 @@ done
 exec </dev/tty0 >/dev/tty0 2>&1
 
 echo "=================================================="
-echo "  ChromeOS Legacy SSE4.1 Runner v4.6 (UI-Unlocker)"
+echo "  ChromeOS Legacy SSE4.1 Runner v5.0 (POWERFUL)   "
 echo "=================================================="
 
-# Zaroori USB, SATA aur EXT2/EXT4 drivers load karein
+# Tamam USB, SATA aur EXT2/EXT4 drivers load karein
 for mod in ehci-hcd ehci-pci uhci-hcd ohci-hcd xhci-hcd xhci-pci usbcore usb-common usb-storage uas scsi_mod sd_mod mbcache jbd2 crc16 crc32c_generic ext2 ext4 loop overlay; do
     modprobe "$mod" 2>/dev/null || true
 done
@@ -47,10 +47,11 @@ done
 
 if [ "$FOUND" -eq 0 ]; then
     echo "ERROR: chromeos.bin not found!"
+    ls -la /dev/sd* 2>/dev/null || true
     exec /bin/sh
 fi
 
-echo "Found chromeos.bin! Reading ROOT-A offset..."
+echo "Found chromeos.bin! Mounting ROOT-A..."
 if [ -f /mnt/data/roota_offset.txt ]; then
     ROOTA_OFFSET=$(cat /mnt/data/roota_offset.txt)
 else
@@ -67,9 +68,9 @@ if [ ! -x /mnt/chrome_root/sbin/init ]; then
     exec /bin/sh
 fi
 
-echo "ROOT-A mounted! Injecting ChromeOS Desktop & Hardware Bypasses..."
+echo "ROOT-A mounted! Building Powerful Desktop Overlay..."
 mount -t tmpfs tmpfs /mnt/overlay
-mkdir -p /mnt/overlay/upper /mnt/overlay/work /mnt/overlay/upper/lib /mnt/overlay/upper/etc/init /mnt/overlay/upper/usr/local/bin /mnt/overlay/upper/mnt/stateful_partition /mnt/overlay/upper/sys/fs/selinux
+mkdir -p /mnt/overlay/upper /mnt/overlay/work /mnt/overlay/upper/lib /mnt/overlay/upper/etc/init /mnt/overlay/upper/etc/selinux /mnt/overlay/upper/usr/local/bin /mnt/overlay/upper/mnt/stateful_partition /mnt/overlay/upper/sys/fs/selinux
 
 # Full kernel modules aur firmware copy karein
 if [ -d /mnt/boot/full_modules ]; then
@@ -78,18 +79,19 @@ else
     cp -a /lib/modules /mnt/overlay/upper/lib/
 fi
 
-# STATE partition ko pre-initialize karein
-mkdir -p /mnt/state/encrypted /mnt/state/unencrypted /mnt/state/home/chronos
+# 1. SELinux Disable & Permissive Fake Files
+echo "SELINUX=disabled" > /mnt/overlay/upper/etc/selinux/config
+
+# 2. STATE Partition Pre-Setup (Developer Mode = Instant Boot without slow disk wipe)
+mkdir -p /mnt/state/encrypted /mnt/state/unencrypted /mnt/state/home/chronos /mnt/state/dev_image
 chown -R 1000:1000 /mnt/state/home/chronos 2>/dev/null || true
 touch /mnt/state/.developer_mode
 
-# Dummy crossystem aur mosys banayein taake ChromeOS startup Chromebook BIOS samjhe!
+# 3. Dummy crossystem & mosys (Chromebook Hardware Checks Bypass)
 cat << 'EOF' > /mnt/overlay/upper/usr/local/bin/crossystem
 #!/bin/sh
 case "$1" in
-    devsw_boot) echo "1" ;;
-    debug_build) echo "1" ;;
-    cros_debug) echo "1" ;;
+    devsw_boot|debug_build|cros_debug) echo "1" ;;
     mainfw_type) echo "nonchrome" ;;
     *) echo "0" ;;
 esac
@@ -104,14 +106,15 @@ exit 0
 EOF
 chmod 755 /mnt/overlay/upper/usr/local/bin/mosys
 
-# Upstart job jo boot logs ko tty0 par dikhaye aur ChromeOS UI force-start kare
-cat << 'EOF' > /mnt/overlay/upper/etc/init/legacy-cyan-fix.conf
+# 4. Powerful Upstart Hook: Runtime dirs + D-Bus + Chrome UI Force-Launcher
+cat << 'EOF' > /mnt/overlay/upper/etc/init/legacy-power-desktop.conf
 start on startup
 task
 script
     exec >/dev/tty0 2>&1
-    echo "[Legacy-Fix] Initializing ChromeOS runtime directories..."
-    mkdir -p /run/chromeos-config/v1 /var/lib/whitelist /run/dbus /run/lock /var/run/chronos
+    echo "[Power-Runner] Preparing ChromeOS runtime & graphics..."
+    mkdir -p /run/chromeos-config/v1 /var/lib/whitelist /run/dbus /run/lock /var/run/chronos /var/log/chrome /var/log/ui
+    chown -R 1000:1000 /var/run/chronos /var/log/chrome /var/log/ui 2>/dev/null || true
     echo "false" > /run/chromeos-config/v1/is-chromebook
     echo "cyan" > /run/chromeos-config/v1/name
     touch /var/run/tpm_manager_ready
@@ -121,17 +124,27 @@ script
 end script
 EOF
 
-# Agar normal startup rukay to 15s baad seedha ChromeOS UI (ui) start karein
-cat << 'EOF' > /mnt/overlay/upper/etc/init/force-chrome-ui.conf
-start on started boot-services or started system-services
+# 5. Direct UI Launcher (Agar chromeos_startup kisi check par rukay to bhi UI start kare)
+cat << 'EOF' > /mnt/overlay/upper/etc/init/power-ui-starter.conf
+start on startup
 script
     exec >/dev/tty0 2>&1
-    echo "[Legacy-Fix] Starting ChromeOS Desktop UI..."
-    initctl start ui || true
+    sleep 8
+    echo "[Power-Runner] Starting System Services & ChromeOS Desktop UI..."
+    initctl emit starting-dm 2>/dev/null || true
+    initctl start system-services 2>/dev/null || true
+    sleep 4
+    initctl start ui 2>/dev/null || true
 end script
 EOF
 
 mount -t overlay overlay -o lowerdir=/mnt/chrome_root,upperdir=/mnt/overlay/upper,workdir=/mnt/overlay/work /newroot
+
+# Dummy selinuxfs mount taake Upstart 'Unable to mount /sys/fs/selinux' par crash na kare
+mkdir -p /newroot/sys/fs/selinux
+mount -t tmpfs tmpfs /newroot/sys/fs/selinux
+echo "0" > /newroot/sys/fs/selinux/enforce
+touch /newroot/sys/fs/selinux/load /newroot/sys/fs/selinux/policyvers
 
 mount --move /mnt/state /newroot/mnt/stateful_partition
 mount --move /dev /newroot/dev
