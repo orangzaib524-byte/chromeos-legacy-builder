@@ -1,4 +1,4 @@
-name: Build & Test Ultimate ChromeOS Runner v3.9
+name: Build Ultimate ChromeOS Runner v4.0
 
 on:
   workflow_dispatch:
@@ -7,33 +7,32 @@ permissions:
   contents: write
 
 jobs:
-  build-and-test:
+  build-v4:
     runs-on: ubuntu-22.04
     steps:
       - name: Checkout Code
         uses: actions/checkout@v4
 
-      - name: Install Desktop Generic Kernel, Static BusyBox & Tools
+      - name: Install Desktop Generic Kernel, initramfs-tools & Firmware
         run: |
           sudo apt-get update
-          sudo apt-get remove -y busybox-initramfs || true
-          sudo apt-get install -y linux-image-generic busybox-static cpio gzip grub-pc-bin grub2-common parted e2fsprogs linux-firmware
+          sudo apt-get install -y linux-image-generic initramfs-tools cpio gzip grub-pc-bin grub2-common parted e2fsprogs linux-firmware
 
-      - name: Build Ultimate Runner v3.9
+      - name: Build Ultimate Runner v4.0
         run: |
           chmod +x build-runner.sh
           sed -i 's/\r$//' build-runner.sh
-          sudo ./build-runner.sh
+          sudo -E ./build-runner.sh
 
       - name: Compress Runner Image
         run: |
-          tar -czvf ChromeOS-Runner-SSE41-Legacy-v3.9.tar.gz ChromeOS-Runner-SSE41-Legacy-v3.9.img
+          tar -czvf ChromeOS-Runner-SSE41-Legacy-v4.0.tar.gz ChromeOS-Runner-SSE41-Legacy-v4.0.img
 
-      - name: Publish Runner v3.9 Release
+      - name: Publish Runner v4.0 Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v3.9-runner
-          name: ChromeOS Legacy SSE4.1 Runner v3.9 (BusyBox Static + Libs Fixed)
-          files: ChromeOS-Runner-SSE41-Legacy-v3.9.tar.gz
+          tag_name: v4.0-runner
+          name: ChromeOS Legacy SSE4.1 Runner v4.0 (Official mkinitramfs Engine)
+          files: ChromeOS-Runner-SSE41-Legacy-v4.0.tar.gz
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
