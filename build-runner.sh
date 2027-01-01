@@ -1,7 +1,7 @@
 #!/bin/bash
 set -e
 
-RUNNER_IMG="ChromeOS-Runner-SSE41-Legacy-v4.3.img"
+RUNNER_IMG="ChromeOS-Runner-SSE41-Legacy-v4.6.img"
 KVER=$(ls /lib/modules | grep generic | head -n 1)
 
 echo "Building Lightweight Initramfs (<15MB) with Kernel: $KVER"
@@ -31,7 +31,7 @@ done
 cp -a "/lib/modules/$KVER"/modules.* "./lib/modules/$KVER/" 2>/dev/null || true
 depmod -b . "$KVER"
 
-# Apna custom v4.3 init script lagayein
+# Apna custom v4.6 init script lagayein
 cp "$GITHUB_WORKSPACE/init" ./init
 sed -i 's/\r$//' ./init
 chmod 755 ./init
