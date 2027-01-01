@@ -14,7 +14,7 @@ done
 exec </dev/tty0 >/dev/tty0 2>&1
 
 echo "=================================================="
-echo "  ChromeOS Legacy SSE4.1 Runner v4.4 (Loop-Offset)"
+echo "  ChromeOS Legacy SSE4.1 Runner v4.5 (Desktop UI) "
 echo "=================================================="
 
 # Zaroori USB, SATA aur EXT2/EXT4 drivers load karein
@@ -72,7 +72,7 @@ fi
 
 echo "ROOT-A mounted successfully! Building OverlayFS..."
 mount -t tmpfs tmpfs /mnt/overlay
-mkdir -p /mnt/overlay/upper /mnt/overlay/work /mnt/overlay/upper/lib /mnt/overlay/upper/etc/init /mnt/overlay/upper/mnt/stateful_partition
+mkdir -p /mnt/overlay/upper /mnt/overlay/work /mnt/overlay/upper/lib /mnt/overlay/upper/etc/init /mnt/overlay/upper/mnt/stateful_partition /mnt/overlay/upper/sys/fs/selinux
 
 # Full kernel modules aur firmware BOOT partition se copy karein
 if [ -d /mnt/boot/full_modules ]; then
@@ -81,14 +81,20 @@ else
     cp -a /lib/modules /mnt/overlay/upper/lib/
 fi
 
+# STATE partition ko ChromeOS ke liye pre-initialize karein (Fast Boot)
+mkdir -p /mnt/state/encrypted /mnt/state/unencrypted /mnt/state/home/chronos
+touch /mnt/state/.developer_mode
+
+# Chromebook Hardware, TPM, Display aur Cyan Board Fixes
 cat << 'EOF' > /mnt/overlay/upper/etc/init/legacy-cyan-fix.conf
 start on startup
 task
 script
-    mkdir -p /run/chromeos-config/v1 /var/lib/whitelist /mnt/stateful_partition/encrypted
+    mkdir -p /run/chromeos-config/v1 /var/lib/whitelist /run/dbus /run/lock
     echo "false" > /run/chromeos-config/v1/is-chromebook
     echo "cyan" > /run/chromeos-config/v1/name
     touch /var/run/tpm_manager_ready
+    chmod 1777 /tmp /var/tmp
 end script
 EOF
 
