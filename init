@@ -5,32 +5,34 @@ mount -t proc none /proc
 mount -t sysfs none /sys
 mount -t devtmpfs none /dev
 
-# Graphics framebuffer aur console drivers load karein
-for gmod in fbcon bitblit font softcursor cirrus bochs drm drm_kms_helper i915; do
+# Graphics console drivers load karein
+for gmod in fbcon bitblit font softcursor bochs drm drm_kms_helper i915; do
     modprobe "$gmod" 2>/dev/null || true
 done
 
 exec </dev/tty0 >/dev/tty0 2>&1
 
 echo "=================================================="
-echo "  ChromeOS Legacy SSE4.1 Runner v4.1 (Your Build) "
+echo "  ChromeOS Legacy SSE4.1 Runner v4.2 (Light-Init) "
 echo "=================================================="
 
-# Tamam USB controllers, storage aur filesystem modules load karein
+# Zaroori USB, SATA aur EXT4 drivers load karein
 for mod in ehci-hcd ehci-pci uhci-hcd ohci-hcd xhci-hcd xhci-pci usbcore usb-common usb-storage uas scsi_mod sd_mod mbcache jbd2 crc16 crc32c_generic ext4 loop overlay; do
     modprobe "$mod" 2>/dev/null || true
 done
 
-mkdir -p /mnt/data /mnt/state /mnt/chrome_root /mnt/overlay /newroot
+mkdir -p /mnt/boot /mnt/data /mnt/state /mnt/chrome_root /mnt/overlay /newroot
 
-# 20 seconds tak USB/HDD partitions dhoondein
+# 20 seconds tak BOOT (p1), DATA (p2) aur STATE (p3) partitions dhoondein
 FOUND=0
 for i in $(seq 1 20); do
     for part in /dev/sd*2 /dev/vd*2 /dev/nvme*p2; do
         if [ -b "$part" ]; then
             mount -t ext4 "$part" /mnt/data 2>/dev/null || mount "$part" /mnt/data 2>/dev/null
             if [ -f /mnt/data/chromeos.bin ]; then
+                BOOT_PART=$(echo "$part" | sed 's/2$/1/')
                 STATE_PART=$(echo "$part" | sed 's/2$/3/')
+                mount -o ro -t ext4 "$BOOT_PART" /mnt/boot 2>/dev/null || true
                 mount -t ext4 "$STATE_PART" /mnt/state 2>/dev/null || true
                 FOUND=1
                 break 2
@@ -44,7 +46,7 @@ done
 
 if [ "$FOUND" -eq 0 ]; then
     echo "ERROR: chromeos.bin not found!"
-    ls -la /dev/sd* 2>/dev/null || echo "No /dev/sd* devices detected!"
+    ls -la /dev/sd* 2>/dev/null || true
     exec /bin/sh
 fi
 
@@ -69,8 +71,12 @@ fi
 mount -t tmpfs tmpfs /mnt/overlay
 mkdir -p /mnt/overlay/upper /mnt/overlay/work /mnt/overlay/upper/lib /mnt/overlay/upper/etc/init /mnt/overlay/upper/mnt/stateful_partition
 
-cp -a /lib/modules /mnt/overlay/upper/lib/
-[ -d /lib/firmware ] && cp -a /lib/firmware /mnt/overlay/upper/lib/
+# Full kernel modules aur firmware BOOT partition se copy karein
+if [ -d /mnt/boot/full_modules ]; then
+    cp -a /mnt/boot/full_modules/* /mnt/overlay/upper/lib/
+else
+    cp -a /lib/modules /mnt/overlay/upper/lib/
+fi
 
 cat << 'EOF' > /mnt/overlay/upper/etc/init/legacy-cyan-fix.conf
 start on startup
