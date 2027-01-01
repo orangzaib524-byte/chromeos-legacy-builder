@@ -1,12 +1,12 @@
 #!/bin/bash
 set -e
 
-RUNNER_IMG="ChromeOS-Runner-SSE41-Legacy-v4.6.img"
+RUNNER_IMG="ChromeOS-Runner-SSE41-Legacy-v5.0.img"
 KVER=$(ls /lib/modules | grep generic | head -n 1)
 
-echo "Building Lightweight Initramfs (<15MB) with Kernel: $KVER"
+echo "Building Powerful Runner v5.0 with Desktop Kernel: $KVER"
 
-# 1. Compact Initramfs banayein (MODULES=dep taake size 15MB se kam rahe!)
+# 1. Compact Initramfs banayein (<15MB taake Legacy BIOS/GRUB 100% load kare)
 rm -rf /tmp/initrd_work /tmp/final_initrd /tmp/base_initrd.img initramfs.img
 mkdir -p /tmp/initrd_work /tmp/final_initrd
 
@@ -20,9 +20,9 @@ unmkinitramfs /tmp/base_initrd.img /tmp/initrd_work
 
 cd /tmp/final_initrd
 
-# Sirf zaroori USB, EXT4, Loop aur Overlay modules initramfs mein dalein
+# Zaroori USB, SATA, EXT2/EXT4, Loop aur Overlay modules initramfs mein dalein
 mkdir -p "./lib/modules/$KVER/kernel"
-for sub in drivers/usb drivers/hid drivers/ata drivers/scsi drivers/block fs/ext4 fs/jbd2 fs/mbcache.ko fs/overlayfs crypto; do
+for sub in drivers/usb drivers/hid drivers/ata drivers/scsi drivers/block fs/ext2 fs/ext4 fs/jbd2 fs/mbcache.ko fs/overlayfs crypto; do
     if [ -e "/lib/modules/$KVER/kernel/$sub" ]; then
         mkdir -p "./lib/modules/$KVER/kernel/$(dirname "$sub")"
         cp -a "/lib/modules/$KVER/kernel/$sub" "./lib/modules/$KVER/kernel/$(dirname "$sub")/"
@@ -31,7 +31,7 @@ done
 cp -a "/lib/modules/$KVER"/modules.* "./lib/modules/$KVER/" 2>/dev/null || true
 depmod -b . "$KVER"
 
-# Apna custom v4.6 init script lagayein
+# Apna custom v5.0 init script lagayein
 cp "$GITHUB_WORKSPACE/init" ./init
 sed -i 's/\r$//' ./init
 chmod 755 ./init
@@ -59,7 +59,7 @@ mount "${LOOP}p1" /mnt/boot
 cp "/boot/vmlinuz-$KVER" /mnt/boot/vmlinuz
 cp initramfs.img /mnt/boot/initramfs.img
 
-# Full modules aur firmware ko RUNNER_BOOT partition par rakhein
+# Full kernel modules aur Wi-Fi/GPU firmware ko RUNNER_BOOT partition par rakhein
 mkdir -p /mnt/boot/full_modules/modules /mnt/boot/full_modules/firmware
 cp -a "/lib/modules/$KVER" /mnt/boot/full_modules/modules/
 for fw in i915 ath9k ath10k rtl_nic iwlwifi*; do
@@ -71,15 +71,15 @@ cat << 'EOF' > /mnt/boot/grub/grub.cfg
 set timeout=3
 set default=0
 
-menuentry "1. ChromeOS Cyan Runner v4.3 (Intel Graphics - Recommended)" {
+menuentry "1. ChromeOS Cyan Runner v5.0 (Intel Graphics - Recommended)" {
     set gfxpayload=text
-    linux /vmlinuz rw rootwait rdinit=/init i915.modeset=1 cros_legacy console=tty0
+    linux /vmlinuz rw rootwait rdinit=/init selinux=0 i915.modeset=1 cros_legacy console=tty0
     initrd /initramfs.img
 }
 
-menuentry "2. ChromeOS Cyan Runner v4.3 (Safe Graphics / No Black Screen)" {
+menuentry "2. ChromeOS Cyan Runner v5.0 (Safe Graphics / No Black Screen)" {
     set gfxpayload=text
-    linux /vmlinuz rw rootwait rdinit=/init nomodeset cros_legacy console=tty0
+    linux /vmlinuz rw rootwait rdinit=/init selinux=0 nomodeset cros_legacy console=tty0
     initrd /initramfs.img
 }
 EOF
@@ -87,4 +87,4 @@ EOF
 sync
 umount /mnt/boot
 losetup -d "$LOOP"
-echo "100% Offset-Fixed Runner v4.3 Ready: $RUNNER_IMG"
+echo "100% Powerful Runner v5.0 Ready: $RUNNER_IMG"
