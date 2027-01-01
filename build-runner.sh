@@ -1,28 +1,32 @@
 #!/bin/bash
 set -e
 
-RUNNER_IMG="ChromeOS-Runner-SSE41-Legacy-v4.0.img"
+RUNNER_IMG="ChromeOS-Runner-SSE41-Legacy-v4.1.img"
 KVER=$(ls /lib/modules | grep generic | head -n 1)
 
-echo "Using Official mkinitramfs with Desktop Generic Kernel: $KVER"
+echo "Building Custom Runner v4.1 with Kernel: $KVER"
 
-# 1. Official Ubuntu initramfs banayein aur unmkinitramfs se unpack karein
-rm -rf /tmp/initrd_work /tmp/base_initrd.img initramfs.img
-mkdir -p /tmp/initrd_work
+# 1. Official Ubuntu initramfs banayein aur early + main ko sahi tarah merge karein
+rm -rf /tmp/initrd_work /tmp/final_initrd /tmp/base_initrd.img initramfs.img
+mkdir -p /tmp/initrd_work /tmp/final_initrd
 
-sed -i 's/^COMPRESS=.*/COMPRESS=gzip/' /etc/initramfs-tools/initramfs.conf
 mkinitramfs -o /tmp/base_initrd.img "$KVER"
-
 unmkinitramfs /tmp/base_initrd.img /tmp/initrd_work
-cd /tmp/initrd_work
 
-# Agar unmkinitramfs ne main/ folder banaya ho to us ke andar jayein
-[ -d /tmp/initrd_work/main ] && cd /tmp/initrd_work/main
+# Early aur Main folders ko ek single root (/tmp/final_initrd) mein merge karein
+[ -d /tmp/initrd_work/early ] && cp -a /tmp/initrd_work/early/* /tmp/final_initrd/
+[ -d /tmp/initrd_work/main ] && cp -a /tmp/initrd_work/main/* /tmp/final_initrd/
+[ ! -d /tmp/initrd_work/main ] && cp -a /tmp/initrd_work/* /tmp/final_initrd/
+
+cd /tmp/final_initrd
 
 # Apna custom init script lagayein (CRLF clean ke saath)
 cp "$GITHUB_WORKSPACE/init" ./init
 sed -i 's/\r$//' ./init
 chmod 755 ./init
+
+# Verify karein ke ./init root level par maujood hai
+ls -la ./init
 
 # Tamam USB, SATA, EXT4, Loop aur Overlay modules shamil karein
 mkdir -p "./lib/modules/$KVER"
@@ -63,13 +67,13 @@ cat << 'EOF' > /mnt/boot/grub/grub.cfg
 set timeout=3
 set default=0
 
-menuentry "1. ChromeOS Cyan Runner v4.0 (Intel Graphics - Recommended)" {
+menuentry "1. ChromeOS Cyan Runner v4.1 (Intel Graphics - Recommended)" {
     set gfxpayload=text
     linux /vmlinuz rw rootwait rdinit=/init i915.modeset=1 cros_legacy console=tty0
     initrd /initramfs.img
 }
 
-menuentry "2. ChromeOS Cyan Runner v4.0 (Safe Graphics / No Black Screen)" {
+menuentry "2. ChromeOS Cyan Runner v4.1 (Safe Graphics / No Black Screen)" {
     set gfxpayload=text
     linux /vmlinuz rw rootwait rdinit=/init nomodeset cros_legacy console=tty0
     initrd /initramfs.img
@@ -79,4 +83,4 @@ EOF
 sync
 umount /mnt/boot
 losetup -d "$LOOP"
-echo "100% Official mkinitramfs Runner v4.0 Ready: $RUNNER_IMG"
+echo "100% Custom Runner v4.1 Ready: $RUNNER_IMG"
