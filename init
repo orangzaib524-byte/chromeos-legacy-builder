@@ -6,7 +6,6 @@ mount -t proc none /proc
 mount -t sysfs none /sys
 mount -t devtmpfs none /dev
 
-# Graphics framebuffer aur console drivers load karein
 for gmod in fbcon bitblit font softcursor bochs drm drm_kms_helper i915; do
     modprobe "$gmod" 2>/dev/null || true
 done
@@ -14,17 +13,15 @@ done
 exec </dev/tty0 >/dev/tty0 2>&1
 
 echo "=================================================="
-echo "  ChromeOS Legacy SSE4.1 Runner v5.3 (SELinux-ON) "
+echo "  ChromeOS Legacy SSE4.1 Runner v5.4 (No-Reboot)  "
 echo "=================================================="
 
-# Zaroori USB, SATA aur EXT2/EXT4 drivers load karein
 for mod in ehci-hcd ehci-pci uhci-hcd ohci-hcd xhci-hcd xhci-pci usbcore usb-common usb-storage uas scsi_mod sd_mod mbcache jbd2 crc16 crc32c_generic ext2 ext4 loop overlay; do
     modprobe "$mod" 2>/dev/null || true
 done
 
 mkdir -p /mnt/boot /mnt/data /mnt/state /mnt/chrome_root /mnt/overlay /newroot
 
-# 20 seconds tak BOOT (p1), DATA (p2) aur STATE (p3) partitions dhoondein
 FOUND=0
 for i in $(seq 1 20); do
     for part in /dev/sd*2 /dev/vd*2 /dev/nvme*p2; do
@@ -67,9 +64,9 @@ if [ ! -x /mnt/chrome_root/sbin/init ]; then
     exec /bin/sh
 fi
 
-echo "ROOT-A mounted! Building OverlayFS..."
+echo "ROOT-A mounted! Applying Anti-Reboot & GMA X3100 Graphics Fixes..."
 mount -t tmpfs tmpfs /mnt/overlay
-mkdir -p /mnt/overlay/upper /mnt/overlay/work /mnt/overlay/upper/lib /mnt/overlay/upper/etc/init /mnt/overlay/upper/usr/local/bin /mnt/overlay/upper/mnt/stateful_partition
+mkdir -p /mnt/overlay/upper /mnt/overlay/work /mnt/overlay/upper/lib /mnt/overlay/upper/etc/init /mnt/overlay/upper/usr/local/bin /mnt/overlay/upper/sbin /mnt/overlay/upper/mnt/stateful_partition
 
 if [ -d /mnt/boot/full_modules ]; then
     cp -a /mnt/boot/full_modules/* /mnt/overlay/upper/lib/
@@ -77,10 +74,29 @@ else
     cp -a /lib/modules /mnt/overlay/upper/lib/
 fi
 
-mkdir -p /mnt/state/encrypted /mnt/state/unencrypted /mnt/state/home/chronos /mnt/state/dev_image
+# 1. STATE Partition Pre-Setup (.developer_mode + .labmachine prevents startup reboot!)
+mkdir -p /mnt/state/encrypted /mnt/state/unencrypted/preserve /mnt/state/home/chronos /mnt/state/dev_image
 chown -R 1000:1000 /mnt/state/home/chronos 2>/dev/null || true
-touch /mnt/state/.developer_mode
+touch /mnt/state/.developer_mode /mnt/state/.labmachine
 
+# 2. Intel GMA X3100 Graphics Fix (Software SwiftShader UI so Chrome never crashes on old GPU)
+cat << 'EOF' > /mnt/overlay/upper/etc/chrome_dev.conf
+--use-gl=swiftshader
+--disable-gpu-compositing
+--no-sandbox
+--disable-dev-shm-usage
+--ignore-gpu-blacklist
+EOF
+
+# 3. Block Automatic Reboots triggered by TPM / Disk-Repair scripts
+cat << 'EOF' > /mnt/overlay/upper/sbin/reboot
+#!/bin/sh
+echo "[No-Reboot] Blocked automatic ChromeOS reboot request: $*" >/dev/tty0 2>&1 || true
+exit 0
+EOF
+chmod 755 /mnt/overlay/upper/sbin/reboot
+
+# 4. Dummy crossystem & mosys
 cat << 'EOF' > /mnt/overlay/upper/usr/local/bin/crossystem
 #!/bin/sh
 case "$1" in
@@ -94,20 +110,19 @@ chmod 755 /mnt/overlay/upper/usr/local/bin/crossystem
 
 cat << 'EOF' > /mnt/overlay/upper/usr/local/bin/mosys
 #!/bin/sh
-echo "cyan"
+echo "peppy"
 exit 0
 EOF
 chmod 755 /mnt/overlay/upper/usr/local/bin/mosys
 
+# 5. Upstart Desktop Starter
 cat << 'EOF' > /mnt/overlay/upper/etc/init/legacy-power-desktop.conf
 start on startup
 script
-    exec >/dev/tty0 2>&1
-    echo "[Power-Runner] Upstart started! Launching ChromeOS Desktop..."
     mkdir -p /run/chromeos-config/v1 /var/lib/whitelist /run/dbus /run/lock /var/run/chronos /var/log/chrome /var/log/ui /sys/fs/cgroup/cpu /sys/fs/cgroup/freezer /sys/fs/cgroup/devices
     chown -R 1000:1000 /var/run/chronos /var/log/chrome /var/log/ui 2>/dev/null || true
     echo "false" > /run/chromeos-config/v1/is-chromebook
-    echo "cyan" > /run/chromeos-config/v1/name
+    echo "peppy" > /run/chromeos-config/v1/name
     touch /var/run/tpm_manager_ready
     chmod 1777 /tmp /var/tmp
     cp -f /usr/local/bin/crossystem /usr/bin/crossystem 2>/dev/null || true
@@ -116,17 +131,6 @@ script
     mount -t cgroup -o cpu cgroup /sys/fs/cgroup/cpu 2>/dev/null || true
     mount -t cgroup -o freezer cgroup /sys/fs/cgroup/freezer 2>/dev/null || true
     mount -t cgroup -o devices cgroup /sys/fs/cgroup/devices 2>/dev/null || true
-
-    sleep 4
-    initctl start dbus 2>/dev/null || true
-    sleep 2
-    initctl start ui 2>/dev/null || true
-
-    sleep 15
-    echo "=== RUNNING SERVICES ==="
-    initctl list | grep running || true
-    echo "=== UI LOG ==="
-    cat /var/log/ui/ui.LATEST 2>/dev/null | tail -n 15 || true
 end script
 EOF
 
