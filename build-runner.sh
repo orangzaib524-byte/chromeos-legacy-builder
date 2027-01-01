@@ -1,40 +1,41 @@
 #!/bin/bash
 set -e
 
-RUNNER_IMG="ChromeOS-Runner-SSE41-Legacy-v3.9.img"
+RUNNER_IMG="ChromeOS-Runner-SSE41-Legacy-v4.0.img"
 KVER=$(ls /lib/modules | grep generic | head -n 1)
 
-echo "Using Desktop Generic Kernel: $KVER"
+echo "Using Official mkinitramfs with Desktop Generic Kernel: $KVER"
 
-# 1. Initramfs banayein (BusyBox + All Required Libraries taake Kernel Panic kabhi na aaye!)
-rm -rf initrd_root initramfs.img
-mkdir -p initrd_root/{bin,sbin,etc,proc,sys,dev,lib,lib64,lib/modules,lib/firmware,mnt,newroot}
+# 1. Official Ubuntu initramfs banayein (100% Guaranteed working /bin/sh & libraries!)
+rm -rf /tmp/initrd_work initramfs.img
+mkdir -p /tmp/initrd_work
 
-cp -L /bin/busybox initrd_root/bin/busybox
-# Agar busybox dynamic ho to uski libraries bhi copy karein
-ldd /bin/busybox 2>/dev/null | grep -o '/[^ ]*' | while read -r lib; do
-    mkdir -p "initrd_root$(dirname "$lib")"
-    cp -Ln "$lib" "initrd_root$lib" 2>/dev/null || true
-done
+# Standard initramfs generate karein
+mkinitramfs -o /tmp/base_initrd.img "$KVER"
 
-for cmd in sh ash mount umount losetup mkdir cp sleep switch_root echo touch cat cut grep modprobe depmod seq ls blockdev sed mknod; do
-    ln -sf busybox initrd_root/bin/$cmd
-done
-ln -sf /bin/busybox initrd_root/sbin/init
+# Base initramfs ko unpack kar ke apna custom /init aur kernel modules dalein
+cd /tmp/initrd_work
+zcat /tmp/base_initrd.img | cpio -idmv >/dev/null 2>&1
 
-cp -a "/lib/modules/$KVER" initrd_root/lib/modules/
-depmod -b initrd_root "$KVER"
+# Apna custom init script lagayein (CRLF clean ke saath)
+cp "$GITHUB_WORKSPACE/init" /tmp/initrd_work/init
+sed -i 's/\r$//' /tmp/initrd_work/init
+chmod 755 /tmp/initrd_work/init
 
+# Tamam USB, SATA, EXT4, Loop aur Overlay modules shamil karein
+mkdir -p "/tmp/initrd_work/lib/modules/$KVER"
+cp -a "/lib/modules/$KVER"/* "/tmp/initrd_work/lib/modules/$KVER/"
+depmod -b /tmp/initrd_work "$KVER"
+
+# Wi-Fi aur Intel Graphics firmware copy karein
+mkdir -p /tmp/initrd_work/lib/firmware
 for fw in i915 ath9k ath10k rtl_nic iwlwifi*; do
-    cp -a /lib/firmware/$fw initrd_root/lib/firmware/ 2>/dev/null || true
+    cp -a /lib/firmware/$fw /tmp/initrd_work/lib/firmware/ 2>/dev/null || true
 done
 
-# Windows CRLF (\r) saaf karein
-cp init initrd_root/init
-sed -i 's/\r$//' initrd_root/init
-chmod 755 initrd_root/init
-
-(cd initrd_root && find . | cpio -H newc -o | gzip -9 > ../initramfs.img)
+# Wapas pack karein
+find . | cpio -H newc -o | gzip -9 > "$GITHUB_WORKSPACE/initramfs.img"
+cd "$GITHUB_WORKSPACE"
 
 # 2. 12GB Bootable Runner Disk Image banayein
 dd if=/dev/zero of="$RUNNER_IMG" bs=1M count=12288 status=progress
@@ -60,13 +61,13 @@ cat << 'EOF' > /mnt/boot/grub/grub.cfg
 set timeout=3
 set default=0
 
-menuentry "1. ChromeOS Cyan Runner v3.9 (Intel Graphics - Recommended)" {
+menuentry "1. ChromeOS Cyan Runner v4.0 (Intel Graphics - Recommended)" {
     set gfxpayload=text
     linux /vmlinuz rw rootwait rdinit=/init i915.modeset=1 cros_legacy console=tty0
     initrd /initramfs.img
 }
 
-menuentry "2. ChromeOS Cyan Runner v3.9 (Safe Graphics / No Black Screen)" {
+menuentry "2. ChromeOS Cyan Runner v4.0 (Safe Graphics / No Black Screen)" {
     set gfxpayload=text
     linux /vmlinuz rw rootwait rdinit=/init nomodeset cros_legacy console=tty0
     initrd /initramfs.img
@@ -76,4 +77,4 @@ EOF
 sync
 umount /mnt/boot
 losetup -d "$LOOP"
-echo "100% Ultimate Runner v3.9 Ready: $RUNNER_IMG"
+echo "100% Official mkinitramfs Runner v4.0 Ready: $RUNNER_IMG"
