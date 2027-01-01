@@ -6,32 +6,33 @@ KVER=$(ls /lib/modules | grep generic | head -n 1)
 
 echo "Using Official mkinitramfs with Desktop Generic Kernel: $KVER"
 
-# 1. Official Ubuntu initramfs banayein (Force GZIP format taake zcat 100% unpack kare!)
+# 1. Official Ubuntu initramfs banayein aur unmkinitramfs se unpack karein
 rm -rf /tmp/initrd_work /tmp/base_initrd.img initramfs.img
-mkdir -p /tmp/initrd_work /tmp/initramfs_conf
-echo "COMPRESS=gzip" > /tmp/initramfs_conf/initramfs.conf
-cp /etc/initramfs-tools/modules /tmp/initramfs_conf/ 2>/dev/null || true
+mkdir -p /tmp/initrd_work
 
-mkinitramfs -d /tmp/initramfs_conf -o /tmp/base_initrd.img "$KVER"
+sed -i 's/^COMPRESS=.*/COMPRESS=gzip/' /etc/initramfs-tools/initramfs.conf
+mkinitramfs -o /tmp/base_initrd.img "$KVER"
 
-# Base initramfs ko unpack kar ke apna custom /init aur kernel modules dalein
+unmkinitramfs /tmp/base_initrd.img /tmp/initrd_work
 cd /tmp/initrd_work
-zcat /tmp/base_initrd.img | cpio -idmv >/dev/null 2>&1
+
+# Agar unmkinitramfs ne main/ folder banaya ho to us ke andar jayein
+[ -d /tmp/initrd_work/main ] && cd /tmp/initrd_work/main
 
 # Apna custom init script lagayein (CRLF clean ke saath)
-cp "$GITHUB_WORKSPACE/init" /tmp/initrd_work/init
-sed -i 's/\r$//' /tmp/initrd_work/init
-chmod 755 /tmp/initrd_work/init
+cp "$GITHUB_WORKSPACE/init" ./init
+sed -i 's/\r$//' ./init
+chmod 755 ./init
 
 # Tamam USB, SATA, EXT4, Loop aur Overlay modules shamil karein
-mkdir -p "/tmp/initrd_work/lib/modules/$KVER"
-cp -a "/lib/modules/$KVER"/* "/tmp/initrd_work/lib/modules/$KVER/"
-depmod -b /tmp/initrd_work "$KVER"
+mkdir -p "./lib/modules/$KVER"
+cp -a "/lib/modules/$KVER"/* "./lib/modules/$KVER/"
+depmod -b . "$KVER"
 
 # Wi-Fi aur Intel Graphics firmware copy karein
-mkdir -p /tmp/initrd_work/lib/firmware
+mkdir -p ./lib/firmware
 for fw in i915 ath9k ath10k rtl_nic iwlwifi*; do
-    cp -a /lib/firmware/$fw /tmp/initrd_work/lib/firmware/ 2>/dev/null || true
+    cp -a /lib/firmware/$fw ./lib/firmware/ 2>/dev/null || true
 done
 
 # Wapas pack karein
