@@ -1,4 +1,4 @@
-name: Build & Test Ultimate ChromeOS Runner v3.8
+name: Build & Test Ultimate ChromeOS Runner v3.9
 
 on:
   workflow_dispatch:
@@ -13,12 +13,13 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@v4
 
-      - name: Install Desktop Generic Kernel, Firmware & Tools
+      - name: Install Desktop Generic Kernel, Static BusyBox & Tools
         run: |
           sudo apt-get update
+          sudo apt-get remove -y busybox-initramfs || true
           sudo apt-get install -y linux-image-generic busybox-static cpio gzip grub-pc-bin grub2-common parted e2fsprogs linux-firmware
 
-      - name: Build Ultimate Runner v3.8
+      - name: Build Ultimate Runner v3.9
         run: |
           chmod +x build-runner.sh
           sed -i 's/\r$//' build-runner.sh
@@ -26,13 +27,13 @@ jobs:
 
       - name: Compress Runner Image
         run: |
-          tar -czvf ChromeOS-Runner-SSE41-Legacy-v3.8.tar.gz ChromeOS-Runner-SSE41-Legacy-v3.8.img
+          tar -czvf ChromeOS-Runner-SSE41-Legacy-v3.9.tar.gz ChromeOS-Runner-SSE41-Legacy-v3.9.img
 
-      - name: Publish Runner v3.8 Release
+      - name: Publish Runner v3.9 Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v3.8-runner
-          name: ChromeOS Legacy SSE4.1 Runner v3.8 (CRLF Fixed + rdinit)
-          files: ChromeOS-Runner-SSE41-Legacy-v3.8.tar.gz
+          tag_name: v3.9-runner
+          name: ChromeOS Legacy SSE4.1 Runner v3.9 (BusyBox Static + Libs Fixed)
+          files: ChromeOS-Runner-SSE41-Legacy-v3.9.tar.gz
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
