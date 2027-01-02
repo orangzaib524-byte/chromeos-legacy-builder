@@ -13,7 +13,7 @@ done
 exec </dev/tty0 >/dev/tty0 2>&1
 
 echo "=================================================="
-echo "  ChromeOS Legacy SSE4.1 Runner v6.8 (Mesa-Soft3D)"
+echo "  ChromeOS Legacy SSE4.1 Runner v6.9 (Native-i965)"
 echo "=================================================="
 
 for mod in ehci-hcd ehci-pci uhci-hcd ohci-hcd xhci-hcd xhci-pci usbcore usb-common usb-storage uas scsi_mod sd_mod mbcache jbd2 crc16 crc32c_generic ext2 ext4 loop overlay; do
@@ -64,17 +64,14 @@ if [ ! -x /mnt/chrome_root/sbin/init ]; then
     exec /bin/sh
 fi
 
-echo "ROOT-A mounted! Building Mesa-Soft3D Desktop Overlay..."
+echo "ROOT-A mounted! Building Clean Native-i965 Overlay..."
 mount -t tmpfs tmpfs /mnt/overlay
 mkdir -p /mnt/overlay/upper /mnt/overlay/work /mnt/overlay/upper/lib /mnt/overlay/upper/etc/init /mnt/overlay/upper/usr/local/bin /mnt/overlay/upper/usr/sbin /mnt/overlay/upper/sbin /mnt/overlay/upper/mnt/stateful_partition
 
+# Sirf kernel modules aur firmware copy karein (native i965_dri.so ko clean chhorein)
 if [ -d /mnt/boot/full_modules ]; then
     cp -a /mnt/boot/full_modules/modules /mnt/overlay/upper/lib/ 2>/dev/null || true
     cp -a /mnt/boot/full_modules/firmware /mnt/overlay/upper/lib/ 2>/dev/null || true
-    if [ -d /mnt/boot/full_modules/dri ]; then
-        mkdir -p /mnt/overlay/upper/usr/lib64/dri
-        cp -a /mnt/boot/full_modules/dri/* /mnt/overlay/upper/usr/lib64/dri/ 2>/dev/null || true
-    fi
 else
     cp -a /lib/modules /mnt/overlay/upper/lib/
 fi
@@ -112,13 +109,9 @@ exit 0
 EOF
 chmod 755 /mnt/overlay/upper/usr/local/bin/mosys
 
-# Create GBM Software-EGL Wrapper in /usr/local/bin/chrome-wrapper
+# Clean Native-GL Chrome Wrapper (uses ChromeOS built-in i965_dri.so on Toshiba GMA X3100)
 cat << 'WRAP' > /mnt/overlay/upper/usr/local/bin/chrome-wrapper
 #!/bin/sh
-export GBM_ALWAYS_SOFTWARE=1
-export LIBGL_ALWAYS_SOFTWARE=1
-export LIBGL_DRIVERS_PATH=/usr/lib64/dri:/usr/lib/dri
-export MESA_GL_VERSION_OVERRIDE=3.3
 exec /opt/google/chrome/chrome.real "$@" --no-sandbox --disable-seccomp-filter-sandbox --disable-namespace-sandbox --disable-setuid-sandbox --disable-dev-shm-usage
 WRAP
 chmod 755 /mnt/overlay/upper/usr/local/bin/chrome-wrapper
@@ -151,8 +144,7 @@ cat << 'EOF' > /mnt/overlay/upper/etc/init/start-native-ui.conf
 start on stopped chromeos_startup
 script
     exec >/mnt/stateful_partition/debug_logs/ui_boot.log 2>&1
-    echo "=== STARTING MESA-SOFT3D CHROMEOS OOBE UI (v6.8) ==="
-    ls -la /usr/lib64/dri/ 2>/dev/null || true
+    echo "=== STARTING NATIVE-I965 CHROMEOS OOBE UI (v6.9) ==="
     initctl start ui 2>/dev/null || true
     sleep 30
     ps aux > /mnt/stateful_partition/debug_logs/ps.log 2>&1 || true
