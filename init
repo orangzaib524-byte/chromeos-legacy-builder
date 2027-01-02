@@ -13,7 +13,7 @@ done
 exec </dev/tty0 >/dev/tty0 2>&1
 
 echo "=================================================="
-echo "  ChromeOS Legacy SSE4.1 Runner v5.8 (SegfaultFix)"
+echo "  ChromeOS Legacy SSE4.1 Runner v5.9 (UI-Override)"
 echo "=================================================="
 
 for mod in ehci-hcd ehci-pci uhci-hcd ohci-hcd xhci-hcd xhci-pci usbcore usb-common usb-storage uas scsi_mod sd_mod mbcache jbd2 crc16 crc32c_generic ext2 ext4 loop overlay; do
@@ -64,7 +64,7 @@ if [ ! -x /mnt/chrome_root/sbin/init ]; then
     exec /bin/sh
 fi
 
-echo "ROOT-A mounted! Applying Stout r68 Anti-Segfault & UI Fixes..."
+echo "ROOT-A mounted! Overriding ui.conf & chromeos_startup.conf..."
 mount -t tmpfs tmpfs /mnt/overlay
 mkdir -p /mnt/overlay/upper /mnt/overlay/work /mnt/overlay/upper/lib /mnt/overlay/upper/etc/init /mnt/overlay/upper/usr/local/bin /mnt/overlay/upper/sbin /mnt/overlay/upper/mnt/stateful_partition
 
@@ -78,7 +78,7 @@ mkdir -p /mnt/state/encrypted /mnt/state/unencrypted/preserve /mnt/state/home/ch
 chown -R 1000:1000 /mnt/state/home/chronos 2>/dev/null || true
 touch /mnt/state/.developer_mode /mnt/state/.labmachine
 
-# Block automatic reboots & frecon display lock
+# Block automatic reboots & frecon
 cat << 'EOF' > /mnt/overlay/upper/sbin/reboot
 #!/bin/sh
 exit 0
@@ -90,17 +90,6 @@ cat << 'EOF' > /mnt/overlay/upper/sbin/frecon
 exit 0
 EOF
 chmod 755 /mnt/overlay/upper/sbin/frecon
-
-# Software rendering flags in /etc/chrome_dev.conf (for normal ui job too)
-cat << 'EOF' > /mnt/overlay/upper/etc/chrome_dev.conf
---disable-gpu
---disable-gpu-compositing
---no-sandbox
---disable-seccomp-filter-sandbox
---disable-namespace-sandbox
---disable-dev-shm-usage
---no-zygote
-EOF
 
 # Dummy crossystem & mosys
 cat << 'EOF' > /mnt/overlay/upper/usr/local/bin/crossystem
@@ -121,18 +110,19 @@ exit 0
 EOF
 chmod 755 /mnt/overlay/upper/usr/local/bin/mosys
 
-# Override chromeos_startup.conf to launch ChromeOS Desktop cleanly
+# 1. Override chromeos_startup.conf
 cat << 'EOF' > /mnt/overlay/upper/etc/init/chromeos_startup.conf
 start on startup
 task
 script
-    mkdir -p /run /dev/shm /var/run/dbus /var/lock /var/log/chrome /var/log/ui /home/chronos /run/chromeos-config/v1 /var/lib/whitelist
+    mkdir -p /run /dev/shm /var/run/dbus /var/lock /var/log/chrome /var/log/ui /home/chronos /run/chromeos-config/v1 /var/lib/whitelist /tmp/.X11-unix
     mount -t tmpfs tmpfs /run 2>/dev/null || true
     mount -t tmpfs tmpfs /dev/shm 2>/dev/null || true
     mkdir -p /run/dbus /run/lock /run/chromeos-config/v1 /var/run/chronos
-    chmod 1777 /dev/shm /tmp /var/tmp
+    chmod 1777 /dev/shm /tmp /var/tmp /tmp/.X11-unix
     mount --bind /mnt/stateful_partition/home/chronos /home/chronos 2>/dev/null || true
     chown -R 1000:1000 /home/chronos /var/log/chrome /var/log/ui /var/run/chronos 2>/dev/null || true
+    chmod 666 /dev/dri/* /dev/fb* /dev/tty* /dev/input/* 2>/dev/null || true
 
     echo "false" > /run/chromeos-config/v1/is-chromebook
     echo "stout" > /run/chromeos-config/v1/name
@@ -140,27 +130,45 @@ script
 
     dbus-uuidgen --ensure 2>/dev/null || true
     dbus-daemon --system --fork 2>/dev/null || true
+end script
+EOF
 
-    # Launch ChromeOS r68 Desktop UI without SwiftShader/Zygote segfault
+# 2. Override ui.conf (Stops session_manager crash loop & runs Xorg/Chrome cleanly!)
+cat << 'EOF' > /mnt/overlay/upper/etc/init/ui.conf
+start on stopped chromeos_startup
+script
+    exec >/mnt/stateful_partition/debug_logs/ui_boot.log 2>&1
+    echo "=== STARTING CHROMEOS UI (v5.9) ==="
+    chmod 666 /dev/dri/* /dev/fb* /dev/tty* /dev/input/* 2>/dev/null || true
+
+    # Agar Xorg maujood ho (stout r68 mein X11 ya Ozone-DRM hota hai) to check karein
+    if [ -x /usr/bin/Xorg ] || [ -x /usr/bin/X ]; then
+        echo "Starting Xorg server..."
+        X :0 -nolisten tcp vt1 &
+        sleep 3
+        export DISPLAY=:0
+    fi
+
     export HOME=/home/chronos
     export USER=chronos
     su -s /bin/sh chronos -c "/opt/google/chrome/chrome \
         --user-data-dir=/home/chronos/user \
         --login-manager \
         --login-profile=user \
-        --disable-gpu \
-        --disable-gpu-compositing \
         --no-sandbox \
         --disable-seccomp-filter-sandbox \
         --disable-namespace-sandbox \
+        --disable-setuid-sandbox \
         --disable-dev-shm-usage \
-        --no-zygote \
+        --disable-gpu \
+        --disable-gpu-compositing \
         --enable-logging=stderr \
         --v=1" >/mnt/stateful_partition/debug_logs/chrome_direct.log 2>&1 &
 
-    sleep 20
+    sleep 15
     ps aux > /mnt/stateful_partition/debug_logs/ps.log 2>&1 || true
     sync
+    sleep 3600
 end script
 EOF
 
