@@ -1,4 +1,4 @@
-name: Build ChromeOS Runner v6.3 (Software EGL UI)
+name: Build ChromeOS Runner v6.7 (GBM Software EGL)
 
 on:
   workflow_dispatch:
@@ -7,7 +7,7 @@ permissions:
   contents: write
 
 jobs:
-  build-v6-3:
+  build-v6-7:
     runs-on: ubuntu-22.04
     steps:
       - name: Checkout Code
@@ -18,7 +18,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y linux-image-generic initramfs-tools cpio gzip grub-pc-bin grub2-common parted e2fsprogs linux-firmware
 
-      - name: Build Runner v6.3
+      - name: Build Runner v6.7
         run: |
           chmod +x build-runner.sh
           sed -i 's/\r$//' build-runner.sh
@@ -26,13 +26,13 @@ jobs:
 
       - name: Compress Runner Image
         run: |
-          tar -czvf ChromeOS-Runner-SSE41-Legacy-v6.3.tar.gz ChromeOS-Runner-SSE41-Legacy-v6.3.img
+          tar -czvf ChromeOS-Runner-SSE41-Legacy-v6.7.tar.gz ChromeOS-Runner-SSE41-Legacy-v6.7.img
 
-      - name: Publish Runner v6.3 Release
+      - name: Publish Runner v6.7 Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v6.3-runner
-          name: ChromeOS Legacy SSE4.1 Runner v6.3 (Software EGL Fixed)
-          files: ChromeOS-Runner-SSE41-Legacy-v6.3.tar.gz
+          tag_name: v6.7-runner
+          name: ChromeOS Legacy SSE4.1 Runner v6.7 (GBM Software EGL Fixed)
+          files: ChromeOS-Runner-SSE41-Legacy-v6.7.tar.gz
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
