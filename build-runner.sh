@@ -1,10 +1,10 @@
 #!/bin/bash
 set -e
 
-RUNNER_IMG="ChromeOS-Runner-SSE41-Legacy-v5.9.img"
+RUNNER_IMG="ChromeOS-Runner-SSE41-Legacy-v6.1.img"
 KVER=$(ls /lib/modules | grep generic | head -n 1)
 
-echo "Building Runner v5.9 with Desktop Kernel: $KVER"
+echo "Building Runner v6.1 with Desktop Kernel: $KVER"
 
 rm -rf /tmp/initrd_work /tmp/final_initrd /tmp/base_initrd.img initramfs.img
 mkdir -p /tmp/initrd_work /tmp/final_initrd
@@ -65,13 +65,13 @@ cat << 'EOF' > /mnt/boot/grub/grub.cfg
 set timeout=3
 set default=0
 
-menuentry "1. ChromeOS Legacy Runner v5.9 (Intel Graphics - Recommended)" {
+menuentry "1. ChromeOS Legacy Runner v6.1 (Intel Graphics - Recommended)" {
     set gfxpayload=text
     linux /vmlinuz rw rootwait rdinit=/init security=selinux selinux=1 enforcing=0 i915.modeset=1 cros_legacy console=tty0
     initrd /initramfs.img
 }
 
-menuentry "2. ChromeOS Legacy Runner v5.9 (Safe Graphics / No Black Screen)" {
+menuentry "2. ChromeOS Legacy Runner v6.1 (Safe Graphics / No Black Screen)" {
     set gfxpayload=text
     linux /vmlinuz rw rootwait rdinit=/init security=selinux selinux=1 enforcing=0 nomodeset cros_legacy console=tty0
     initrd /initramfs.img
@@ -81,4 +81,4 @@ EOF
 sync
 umount /mnt/boot
 losetup -d "$LOOP"
-echo "100% UI-Override Runner v5.9 Ready: $RUNNER_IMG"
+echo "100% SoftwareUI Runner v6.1 Ready: $RUNNER_IMG"
