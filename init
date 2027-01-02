@@ -13,7 +13,7 @@ done
 exec </dev/tty0 >/dev/tty0 2>&1
 
 echo "=================================================="
-echo "  ChromeOS Legacy SSE4.1 Runner v6.1 (SoftwareUI) "
+echo "  ChromeOS Legacy SSE4.1 Runner v6.2 (SessionMgr) "
 echo "=================================================="
 
 for mod in ehci-hcd ehci-pci uhci-hcd ohci-hcd xhci-hcd xhci-pci usbcore usb-common usb-storage uas scsi_mod sd_mod mbcache jbd2 crc16 crc32c_generic ext2 ext4 loop overlay; do
@@ -64,7 +64,7 @@ if [ ! -x /mnt/chrome_root/sbin/init ]; then
     exec /bin/sh
 fi
 
-echo "ROOT-A mounted! Building Software-Rendered Desktop Overlay..."
+echo "ROOT-A mounted! Configuring Native SessionManager Overlay..."
 mount -t tmpfs tmpfs /mnt/overlay
 mkdir -p /mnt/overlay/upper /mnt/overlay/work /mnt/overlay/upper/lib /mnt/overlay/upper/etc/init /mnt/overlay/upper/usr/local/bin /mnt/overlay/upper/usr/sbin /mnt/overlay/upper/sbin /mnt/overlay/upper/mnt/stateful_partition
 
@@ -78,18 +78,12 @@ mkdir -p /mnt/state/encrypted /mnt/state/unencrypted/preserve /mnt/state/home/ch
 chown -R 1000:1000 /mnt/state/home/chronos 2>/dev/null || true
 touch /mnt/state/.developer_mode /mnt/state/.labmachine
 
-# Block automatic reboots, frecon & slow flashrom
+# Block automatic reboots & slow flashrom
 cat << 'EOF' > /mnt/overlay/upper/sbin/reboot
 #!/bin/sh
 exit 0
 EOF
 chmod 755 /mnt/overlay/upper/sbin/reboot
-
-cat << 'EOF' > /mnt/overlay/upper/sbin/frecon
-#!/bin/sh
-exit 0
-EOF
-chmod 755 /mnt/overlay/upper/sbin/frecon
 
 cat << 'EOF' > /mnt/overlay/upper/usr/sbin/flashrom
 #!/bin/sh
@@ -116,18 +110,30 @@ exit 0
 EOF
 chmod 755 /mnt/overlay/upper/usr/local/bin/mosys
 
-# 1. Override chromeos_startup.conf
+# Native session_manager reads /etc/chrome_dev.conf directly!
+cat << 'EOF' > /mnt/overlay/upper/etc/chrome_dev.conf
+--no-sandbox
+--disable-seccomp-filter-sandbox
+--disable-namespace-sandbox
+--disable-setuid-sandbox
+--disable-gpu
+--disable-gpu-compositing
+--disable-dev-shm-usage
+--no-zygote
+EOF
+
+# 1. Override chromeos_startup.conf and trigger native 'ui' (session_manager)!
 cat << 'EOF' > /mnt/overlay/upper/etc/init/chromeos_startup.conf
 start on startup
 task
 script
-    mkdir -p /run /dev/shm /var/run/dbus /var/lock /var/log/chrome /var/log/ui /home/chronos /run/chromeos-config/v1 /var/lib/whitelist
+    mkdir -p /run /dev/shm /var/run/dbus /var/lock /var/log/chrome /var/log/ui /home/chronos /run/chromeos-config/v1 /var/lib/whitelist /run/chrome
     mount -t tmpfs tmpfs /run 2>/dev/null || true
     mount -t tmpfs tmpfs /dev/shm 2>/dev/null || true
-    mkdir -p /run/dbus /run/lock /run/chromeos-config/v1 /var/run/chronos
+    mkdir -p /run/dbus /run/lock /run/chromeos-config/v1 /var/run/chronos /run/chrome /var/log/chrome /var/log/ui
     chmod 1777 /dev/shm /tmp /var/tmp
     mount --bind /mnt/stateful_partition/home/chronos /home/chronos 2>/dev/null || true
-    chown -R 1000:1000 /home/chronos /var/log/chrome /var/log/ui /var/run/chronos 2>/dev/null || true
+    chown -R 1000:1000 /home/chronos /var/log/chrome /var/log/ui /var/run/chronos /run/chrome 2>/dev/null || true
     chmod 666 /dev/dri/* /dev/fb* /dev/tty* /dev/input/* 2>/dev/null || true
 
     echo "false" > /run/chromeos-config/v1/is-chromebook
@@ -139,36 +145,17 @@ script
 end script
 EOF
 
-# 2. Override ui.conf with Software DRM Rendering
-cat << 'EOF' > /mnt/overlay/upper/etc/init/ui.conf
+# 2. Trigger native ChromeOS 'ui' job (session_manager) after startup!
+cat << 'EOF' > /mnt/overlay/upper/etc/init/start-native-ui.conf
 start on stopped chromeos_startup
 script
     exec >/mnt/stateful_partition/debug_logs/ui_boot.log 2>&1
-    echo "=== STARTING CHROMEOS SOFTWARE DRM UI (v6.1) ==="
-    chmod 666 /dev/dri/* /dev/fb* /dev/tty* /dev/input/* 2>/dev/null || true
-
-    export HOME=/home/chronos
-    export USER=chronos
-
-    su -s /bin/sh chronos -c "/opt/google/chrome/chrome \
-        --user-data-dir=/home/chronos/user \
-        --login-manager \
-        --login-profile=user \
-        --ozone-platform=drm \
-        --disable-gpu \
-        --disable-gpu-compositing \
-        --use-gl=osmesa \
-        --disable-nacl \
-        --no-sandbox \
-        --disable-seccomp-filter-sandbox \
-        --disable-namespace-sandbox \
-        --disable-setuid-sandbox \
-        --disable-dev-shm-usage \
-        --enable-logging=stderr \
-        --v=1" >/mnt/stateful_partition/debug_logs/chrome_direct.log 2>&1 &
-
-    sleep 15
+    echo "=== STARTING NATIVE CHROMEOS SESSION_MANAGER UI (v6.2) ==="
+    initctl start ui || true
+    sleep 25
     ps aux > /mnt/stateful_partition/debug_logs/ps.log 2>&1 || true
+    cp -a /var/log/chrome/* /mnt/stateful_partition/debug_logs/ 2>/dev/null || true
+    cp -a /var/log/ui/* /mnt/stateful_partition/debug_logs/ 2>/dev/null || true
     sync
     sleep 3600
 end script
