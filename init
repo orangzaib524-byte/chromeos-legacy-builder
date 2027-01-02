@@ -107,7 +107,7 @@ exit 0
 EOF
 chmod 755 /mnt/overlay/upper/usr/local/bin/mosys
 
-# Create SwiftShader Chrome Wrapper in /usr/local/bin/chrome-wrapper
+# Create Software-Skia Chrome Wrapper in /usr/local/bin/chrome-wrapper
 cat << 'WRAP' > /mnt/overlay/upper/usr/local/bin/chrome-wrapper
 #!/bin/sh
 ARGS=""
@@ -117,7 +117,7 @@ for arg in "$@"; do
         *) ARGS="$ARGS \"$arg\"" ;;
     esac
 done
-eval exec /opt/google/chrome/chrome.real $ARGS --use-gl=swiftshader --no-sandbox --disable-seccomp-filter-sandbox --disable-namespace-sandbox --disable-setuid-sandbox --disable-dev-shm-usage
+eval exec /opt/google/chrome/chrome.real $ARGS --disable-gpu --no-sandbox --disable-seccomp-filter-sandbox --disable-namespace-sandbox --disable-setuid-sandbox --disable-dev-shm-usage
 WRAP
 chmod 755 /mnt/overlay/upper/usr/local/bin/chrome-wrapper
 
