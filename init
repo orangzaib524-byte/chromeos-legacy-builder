@@ -13,7 +13,7 @@ done
 exec </dev/tty0 >/dev/tty0 2>&1
 
 echo "=================================================="
-echo "  ChromeOS Legacy SSE4.1 Runner v6.3 (EGL-Fix)    "
+echo "  ChromeOS Legacy SSE4.1 Runner v6.4 (GL-Wrapper) "
 echo "=================================================="
 
 for mod in ehci-hcd ehci-pci uhci-hcd ohci-hcd xhci-hcd xhci-pci usbcore usb-common usb-storage uas scsi_mod sd_mod mbcache jbd2 crc16 crc32c_generic ext2 ext4 loop overlay; do
@@ -64,9 +64,9 @@ if [ ! -x /mnt/chrome_root/sbin/init ]; then
     exec /bin/sh
 fi
 
-echo "ROOT-A mounted! Building Software-EGL Desktop Overlay..."
+echo "ROOT-A mounted! Building SwiftShader-GL Desktop Overlay..."
 mount -t tmpfs tmpfs /mnt/overlay
-mkdir -p /mnt/overlay/upper /mnt/overlay/work /mnt/overlay/upper/lib /mnt/overlay/upper/etc/init /mnt/overlay/upper/usr/local/bin /mnt/overlay/upper/usr/sbin /mnt/overlay/upper/sbin /mnt/overlay/upper/mnt/stateful_partition
+mkdir -p /mnt/overlay/upper /mnt/overlay/work /mnt/overlay/upper/lib /mnt/overlay/upper/etc/init /mnt/overlay/upper/usr/local/bin /mnt/overlay/upper/usr/sbin /mnt/overlay/upper/sbin /mnt/overlay/upper/mnt/stateful_partition /mnt/overlay/upper/opt/google/chrome
 
 if [ -d /mnt/boot/full_modules ]; then
     cp -a /mnt/boot/full_modules/* /mnt/overlay/upper/lib/
@@ -110,19 +110,7 @@ exit 0
 EOF
 chmod 755 /mnt/overlay/upper/usr/local/bin/mosys
 
-# Replace --use-gl=egl with software rendering in /etc/chrome_dev.conf
-cat << 'EOF' > /mnt/overlay/upper/etc/chrome_dev.conf
---no-sandbox
---disable-seccomp-filter-sandbox
---disable-namespace-sandbox
---disable-setuid-sandbox
---use-gl=osmesa
---disable-gpu-compositing
---disable-dev-shm-usage
---no-zygote
-EOF
-
-# 1. Override chromeos_startup.conf
+# Override chromeos_startup.conf and wrap /opt/google/chrome/chrome to strip --use-gl=egl!
 cat << 'EOF' > /mnt/overlay/upper/etc/init/chromeos_startup.conf
 start on startup
 task
@@ -142,17 +130,33 @@ script
 
     dbus-uuidgen --ensure 2>/dev/null || true
     dbus-daemon --system --fork 2>/dev/null || true
+
+    # Bind-mount asli chrome binary ko /opt/google/chrome/chrome.real par aur wrapper lagayein
+    if [ ! -f /opt/google/chrome/chrome.real ]; then
+        cp -a /opt/google/chrome/chrome /opt/google/chrome/chrome.real
+        cat << 'WRAP' > /opt/google/chrome/chrome
+#!/bin/sh
+ARGS=""
+for arg in "$@"; do
+    case "$arg" in
+        --use-gl=*) ;;
+        *) ARGS="$ARGS \"$arg\"" ;;
+    esac
+done
+eval exec /opt/google/chrome/chrome.real $ARGS --use-gl=swiftshader --no-sandbox --disable-seccomp-filter-sandbox --disable-namespace-sandbox --disable-setuid-sandbox --disable-dev-shm-usage
+WRAP
+        chmod 755 /opt/google/chrome/chrome
+    fi
 end script
 EOF
 
-# 2. Force Software GL (LIBGL_ALWAYS_SOFTWARE=1) for session_manager UI!
+# Start native ChromeOS 'ui' job
 cat << 'EOF' > /mnt/overlay/upper/etc/init/start-native-ui.conf
 start on stopped chromeos_startup
 script
     exec >/mnt/stateful_partition/debug_logs/ui_boot.log 2>&1
-    echo "=== STARTING SOFTWARE-RENDERED CHROMEOS OOBE UI (v6.3) ==="
-    initctl set-env -g LIBGL_ALWAYS_SOFTWARE=1 2>/dev/null || true
-    initctl set-env -g MESA_GL_VERSION_OVERRIDE=3.3 2>/dev/null || true
+    echo "=== STARTING SWIFTSHADER CHROMEOS OOBE UI (v6.4) ==="
+    ls -la /opt/google/chrome/swiftshader/ 2>/dev/null || true
     initctl start ui 2>/dev/null || true
     sleep 30
     ps aux > /mnt/stateful_partition/debug_logs/ps.log 2>&1 || true
