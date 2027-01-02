@@ -1,4 +1,4 @@
-name: Build ChromeOS Runner v6.7 (GBM Software EGL)
+name: Build ChromeOS Runner v6.8 (Mesa Software 3D)
 
 on:
   workflow_dispatch:
@@ -7,18 +7,18 @@ permissions:
   contents: write
 
 jobs:
-  build-v6-7:
+  build-v6-8:
     runs-on: ubuntu-22.04
     steps:
       - name: Checkout Code
         uses: actions/checkout@v4
 
-      - name: Install Desktop Generic Kernel, initramfs-tools & Firmware
+      - name: Install Desktop Generic Kernel, Mesa DRI, initramfs-tools & Firmware
         run: |
           sudo apt-get update
-          sudo apt-get install -y linux-image-generic initramfs-tools cpio gzip grub-pc-bin grub2-common parted e2fsprogs linux-firmware
+          sudo apt-get install -y linux-image-generic initramfs-tools cpio gzip grub-pc-bin grub2-common parted e2fsprogs linux-firmware libgl1-mesa-dri
 
-      - name: Build Runner v6.7
+      - name: Build Runner v6.8
         run: |
           chmod +x build-runner.sh
           sed -i 's/\r$//' build-runner.sh
@@ -26,13 +26,13 @@ jobs:
 
       - name: Compress Runner Image
         run: |
-          tar -czvf ChromeOS-Runner-SSE41-Legacy-v6.7.tar.gz ChromeOS-Runner-SSE41-Legacy-v6.7.img
+          tar -czvf ChromeOS-Runner-SSE41-Legacy-v6.8.tar.gz ChromeOS-Runner-SSE41-Legacy-v6.8.img
 
-      - name: Publish Runner v6.7 Release
+      - name: Publish Runner v6.8 Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v6.7-runner
-          name: ChromeOS Legacy SSE4.1 Runner v6.7 (GBM Software EGL Fixed)
-          files: ChromeOS-Runner-SSE41-Legacy-v6.7.tar.gz
+          tag_name: v6.8-runner
+          name: ChromeOS Legacy SSE4.1 Runner v6.8 (Mesa Soft3D Added)
+          files: ChromeOS-Runner-SSE41-Legacy-v6.8.tar.gz
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
