@@ -13,7 +13,7 @@ done
 exec </dev/tty0 >/dev/tty0 2>&1
 
 echo "=================================================="
-echo "  ChromeOS Legacy SSE4.1 Runner v5.7 (Startup-Fix)"
+echo "  ChromeOS Legacy SSE4.1 Runner v5.8 (SegfaultFix)"
 echo "=================================================="
 
 for mod in ehci-hcd ehci-pci uhci-hcd ohci-hcd xhci-hcd xhci-pci usbcore usb-common usb-storage uas scsi_mod sd_mod mbcache jbd2 crc16 crc32c_generic ext2 ext4 loop overlay; do
@@ -64,7 +64,7 @@ if [ ! -x /mnt/chrome_root/sbin/init ]; then
     exec /bin/sh
 fi
 
-echo "ROOT-A mounted! Overriding chromeos_startup & frecon..."
+echo "ROOT-A mounted! Applying Stout r68 Anti-Segfault & UI Fixes..."
 mount -t tmpfs tmpfs /mnt/overlay
 mkdir -p /mnt/overlay/upper /mnt/overlay/work /mnt/overlay/upper/lib /mnt/overlay/upper/etc/init /mnt/overlay/upper/usr/local/bin /mnt/overlay/upper/sbin /mnt/overlay/upper/mnt/stateful_partition
 
@@ -91,7 +91,37 @@ exit 0
 EOF
 chmod 755 /mnt/overlay/upper/sbin/frecon
 
-# Override chromeos_startup.conf so Upstart does NOT hang on Chromebook TPM/verity checks!
+# Software rendering flags in /etc/chrome_dev.conf (for normal ui job too)
+cat << 'EOF' > /mnt/overlay/upper/etc/chrome_dev.conf
+--disable-gpu
+--disable-gpu-compositing
+--no-sandbox
+--disable-seccomp-filter-sandbox
+--disable-namespace-sandbox
+--disable-dev-shm-usage
+--no-zygote
+EOF
+
+# Dummy crossystem & mosys
+cat << 'EOF' > /mnt/overlay/upper/usr/local/bin/crossystem
+#!/bin/sh
+case "$1" in
+    devsw_boot|debug_build|cros_debug) echo "1" ;;
+    mainfw_type) echo "nonchrome" ;;
+    *) echo "0" ;;
+esac
+exit 0
+EOF
+chmod 755 /mnt/overlay/upper/usr/local/bin/crossystem
+
+cat << 'EOF' > /mnt/overlay/upper/usr/local/bin/mosys
+#!/bin/sh
+echo "stout"
+exit 0
+EOF
+chmod 755 /mnt/overlay/upper/usr/local/bin/mosys
+
+# Override chromeos_startup.conf to launch ChromeOS Desktop cleanly
 cat << 'EOF' > /mnt/overlay/upper/etc/init/chromeos_startup.conf
 start on startup
 task
@@ -105,24 +135,26 @@ script
     chown -R 1000:1000 /home/chronos /var/log/chrome /var/log/ui /var/run/chronos 2>/dev/null || true
 
     echo "false" > /run/chromeos-config/v1/is-chromebook
-    echo "peppy" > /run/chromeos-config/v1/name
+    echo "stout" > /run/chromeos-config/v1/name
     touch /var/run/tpm_manager_ready
 
     dbus-uuidgen --ensure 2>/dev/null || true
     dbus-daemon --system --fork 2>/dev/null || true
 
-    # Seedha ChromeOS Desktop UI start karein aur log save karein
+    # Launch ChromeOS r68 Desktop UI without SwiftShader/Zygote segfault
     export HOME=/home/chronos
     export USER=chronos
     su -s /bin/sh chronos -c "/opt/google/chrome/chrome \
         --user-data-dir=/home/chronos/user \
         --login-manager \
         --login-profile=user \
-        --use-gl=swiftshader \
+        --disable-gpu \
         --disable-gpu-compositing \
         --no-sandbox \
         --disable-seccomp-filter-sandbox \
         --disable-namespace-sandbox \
+        --disable-dev-shm-usage \
+        --no-zygote \
         --enable-logging=stderr \
         --v=1" >/mnt/stateful_partition/debug_logs/chrome_direct.log 2>&1 &
 
